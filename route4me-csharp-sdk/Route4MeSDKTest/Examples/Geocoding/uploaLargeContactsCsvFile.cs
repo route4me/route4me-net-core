@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using Route4MeSDK.DataTypes;
 using Route4MeSDK.FastProcessing;
+using System.Linq;
 
 namespace Route4MeSDK.Examples
 {
@@ -12,7 +13,7 @@ namespace Route4MeSDK.Examples
         {
             var fastProcessing = new FastBulkGeocoding(ActualApiKey, false)
             {
-                ChankPause = 1000,
+                ChankPause = 0,
                 CsvChankSize = 500
             };
             //var lsGeocodedAddressTotal = new List<AddressGeocoded>();
@@ -36,12 +37,14 @@ namespace Route4MeSDK.Examples
 
             FastFileReading.csvAddressMapping = csvAddressMapping;
 
-            Console.WriteLine("Start: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
+            fastProcessing.MandatoryFields = csvAddressMapping.Values.ToArray();
+
+            Console.WriteLine("Start: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
 
             var stPath = AppDomain.CurrentDomain.BaseDirectory;
-            fastProcessing.uploadLargeContactsCsvFile(stPath + @"Data\CSV\30k_geocoded.csv", out string errorString);
+            fastProcessing.uploadLargeContactsCsvFile(stPath + @"Data\CSV\60k_prob.csv", out string errorString);
 
-            Console.WriteLine("End: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
+            Console.WriteLine("End: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
         }
 
     }
