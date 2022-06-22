@@ -1,12 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using Route4MeSDK.DataTypes.V5;
+﻿using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes.V5;
 
 namespace Route4MeSDK.Examples
 {
     public sealed partial class Route4MeExamples
     {
+        // Retrieve the routes by timezone 
         public void GetRoutesByTimeZone()
         {
             var route4Me = new Route4MeManagerV5(ActualApiKey);
@@ -18,11 +17,11 @@ namespace Route4MeSDK.Examples
                 Timezone = "America/New_York"
             };
 
-            var routes = route4Me.GetRoutesByFilter(
+            var result = route4Me.GetRoutesByFilter(
                 routeParameters,
                 out ResultResponse resultResponse);
 
-            PrintExampleRouteResult(routes, null, resultResponse);
+            PrintExampleRouteResult(result, null, resultResponse);
         }
     }
 }
