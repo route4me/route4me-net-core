@@ -24,7 +24,7 @@ namespace Route4MeSDK.Examples
                 {
                     Mode = AddressBundlingMode.AddressId,
                     ModeParams = new string[] {"Alias"},
-                    MergeMode = AddressBundlingMergeMode.MergeIntoSingleDestination,
+                    MergeMode = AddressBundlingMergeMode.KeepAsSeparateDestinations,
                     ServiceTimeRules = new ServiceTimeRulesClass()
                     {
                         FirstItemMode = AddressBundlingFirstItemMode.CustomTime,
@@ -34,7 +34,6 @@ namespace Route4MeSDK.Examples
                     }
                 }
             };
-
 
             var addresses = new List<Address>()
             {
