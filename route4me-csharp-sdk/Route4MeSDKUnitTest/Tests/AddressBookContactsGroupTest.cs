@@ -162,7 +162,7 @@ namespace Route4MeSDKUnitTest.Tests
             // Run the query
             var updatableProperties = new List<string>
             {
-                "AddressId", "AddressCustomData"
+                "AddressCustomData"
             };
 
             var updatedContact = route4Me.UpdateAddressBookContact(
