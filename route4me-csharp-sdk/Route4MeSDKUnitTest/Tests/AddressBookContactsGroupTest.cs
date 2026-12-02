@@ -170,6 +170,7 @@ namespace Route4MeSDKUnitTest.Tests
                 updatableProperties,
                 out var errorString);
 
+            Assert.That(updatedContact.AddressId, Is.EqualTo(_contact1.AddressId));
             Assert.IsNotNull(
                 updatedContact.AddressCustomData,
                 "AddCustomDataToContactTest failed. " + errorString);

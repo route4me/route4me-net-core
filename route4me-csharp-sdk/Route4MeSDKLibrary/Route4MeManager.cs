@@ -3827,6 +3827,7 @@ namespace Route4MeSDK
 
             var myDynamicClass = new Route4MeDynamicClass();
             myDynamicClass.CopyPropertiesFromClass(contact, updatableProperties, out _);
+            myDynamicClass.DynamicProperties["address_id"] = contact.AddressId.Value;
 
             var jsonString = JSON.ToJSON(myDynamicClass.DynamicProperties);
 
@@ -3861,6 +3862,7 @@ namespace Route4MeSDK
 
             var myDynamicClass = new Route4MeDynamicClass();
             myDynamicClass.CopyPropertiesFromClass(contact, updatableProperties, out _);
+            myDynamicClass.DynamicProperties["address_id"] = contact.AddressId.Value;
 
             var jsonString = JSON.ToJSON(myDynamicClass.DynamicProperties);
 
