@@ -138,7 +138,12 @@ namespace Route4MeSDK
                 return null;
 
             // Keep the existing serialization of every other field and only restore supplied zeros.
-            var body = JObject.Parse(R4MeUtils.SerializeObjectToJson(parameters));
+            JObject body;
+            using (var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(R4MeUtils.SerializeObjectToJson(parameters))))
+            {
+                reader.DateParseHandling = Newtonsoft.Json.DateParseHandling.None;
+                body = JObject.Load(reader);
+            }
             var serializedAddresses = (JArray)body["addresses"];
             for (var index = 0; index < addresses.Length; index++)
             {

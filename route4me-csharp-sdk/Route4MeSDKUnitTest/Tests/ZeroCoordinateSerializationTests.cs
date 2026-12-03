@@ -155,7 +155,7 @@ namespace Route4MeSDKUnitTest.Tests
                         Parameters = new RouteParameters { RouteName = "Offline route" },
                         Addresses = new[]
                         {
-                            new Address { AddressString = "Unlocated stop", Alias = "Unchanged alias" },
+                            new Address { AddressString = "Unlocated stop", Alias = "2026-12-03T09:00:00+00:00" },
                             includeOrigin ? new Address { Latitude = 0, Longitude = 0 } : new Address(),
                             new Address { Latitude = includeOrigin ? 0 : 1, Longitude = 12.5 },
                             new Address { Latitude = -7.25, Longitude = includeOrigin ? 0 : 2 },
@@ -182,13 +182,18 @@ namespace Route4MeSDKUnitTest.Tests
                     Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
                     Assert.That(handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.ApiHost));
                     Assert.That(handler.MediaType, Is.EqualTo("application/json"));
-                    var body = JObject.Parse(handler.Body);
+                    JObject body;
+                    using (var reader = new JsonTextReader(new StringReader(handler.Body)))
+                    {
+                        reader.DateParseHandling = DateParseHandling.None;
+                        body = JObject.Load(reader);
+                    }
                     Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Offline route"));
                     var addresses = (JArray)body["addresses"];
                     Assert.That(addresses.Count, Is.EqualTo(6));
                     AssertOmitted((JObject)addresses[0]);
                     Assert.That((string)addresses[0]["address"], Is.EqualTo("Unlocated stop"));
-                    Assert.That((string)addresses[0]["alias"], Is.EqualTo("Unchanged alias"));
+                    Assert.That((string)addresses[0]["alias"], Is.EqualTo("2026-12-03T09:00:00+00:00"));
                     if (includeOrigin)
                     {
                         AssertCoordinates((JObject)addresses[1], 0, 0);
