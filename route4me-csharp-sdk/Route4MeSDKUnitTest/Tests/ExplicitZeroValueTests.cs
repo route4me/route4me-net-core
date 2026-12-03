@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Threading;
@@ -143,7 +144,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void BarcodeSerializationRetainsZeroAcrossRoundTrip(bool useNewtonsoft)
+        public void GenericBarcodeSerializersKeepExistingContract(bool useNewtonsoft)
         {
             foreach (var state in new[] { 0, 1, 2 })
             {
@@ -153,17 +154,18 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That(latitude, Is.EqualTo(state == 2 ? 12.5 : 0));
                 Assert.That(timestamp, Is.EqualTo(state == 2 ? 456 : 0));
                 var json = Serialize(original, useNewtonsoft);
-                AssertBarcodeNumbers(JObject.Parse(json), state);
+                var serializedState = useNewtonsoft ? (state == 0 ? 1 : state) : (state == 1 ? 0 : state);
+                AssertBarcodeNumbers(JObject.Parse(json), serializedState);
                 var copy = Deserialize<BarcodeDataRequest>(json, useNewtonsoft);
                 Assert.That(copy.Latitude, Is.EqualTo(latitude));
                 Assert.That(copy.TimestampUtc, Is.EqualTo(timestamp));
-                AssertBarcodeNumbers(JObject.Parse(Serialize(copy, useNewtonsoft)), state);
+                AssertBarcodeNumbers(JObject.Parse(Serialize(copy, useNewtonsoft)), serializedState);
             }
         }
 
         [TestCase(false)]
         [TestCase(true)]
-        public void DynamicInsertSerializationRetainsZeroAcrossRoundTrip(bool useNewtonsoft)
+        public void GenericDynamicInsertSerializersKeepExistingContract(bool useNewtonsoft)
         {
             foreach (var state in new[] { 0, 1, 2 })
             {
@@ -171,11 +173,79 @@ namespace Route4MeSDKUnitTest.Tests
                 int percentage = original.MaxIncreasePercentAllowed;
                 Assert.That(percentage, Is.EqualTo(state == 2 ? 500 : 0));
                 var json = Serialize(original, useNewtonsoft);
-                AssertNumber(JObject.Parse(json), "max_increase_percent_allowed", state, 500);
+                var serializedState = useNewtonsoft ? (state == 0 ? 1 : state) : (state == 1 ? 0 : state);
+                AssertNumber(JObject.Parse(json), "max_increase_percent_allowed", serializedState, 500);
                 var copy = Deserialize<DynamicInsertRequest>(json, useNewtonsoft);
                 Assert.That(copy.MaxIncreasePercentAllowed, Is.EqualTo(percentage));
-                AssertNumber(JObject.Parse(Serialize(copy, useNewtonsoft)), "max_increase_percent_allowed", state, 500);
+                AssertNumber(JObject.Parse(Serialize(copy, useNewtonsoft)), "max_increase_percent_allowed", serializedState, 500);
             }
+        }
+
+        [TestCase(false, 0)]
+        [TestCase(false, 1)]
+        [TestCase(false, 2)]
+        [TestCase(true, 0)]
+        [TestCase(true, 1)]
+        [TestCase(true, 2)]
+        public async Task DynamicInsertDispatchPreservesSuppliedPercentage(bool useAsync, int state)
+        {
+            _handler.ResponseBody = "{\"job_id\":\"fixture-job\"}";
+            var parameters = CreateDynamicInsert(state);
+            var manager = new RouteManagerV5("unused");
+            DynamicInsertJob response;
+            if (useAsync)
+            {
+                var result = await manager.DispatchDynamicInsertRouteAddressesAsync(parameters);
+                Assert.That(result.Item2, Is.Null);
+                response = result.Item1;
+            }
+            else
+            {
+                response = manager.DispatchDynamicInsertRouteAddresses(parameters, out var error);
+                Assert.That(error, Is.Null);
+            }
+
+            AssertPost(R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync);
+            AssertNumber(_handler.Body, "max_increase_percent_allowed", state, 500);
+            Assert.That((string)_handler.Body["route_ids"][0], Is.EqualTo("fixture-route"));
+            Assert.That(response.JobId, Is.EqualTo("fixture-job"));
+        }
+
+        [Test]
+        public void BarcodePublicMetadataAndReflectionRemainCompatible()
+        {
+            AssertPublicMember<BarcodeDataRequest>("Latitude", typeof(double), "lat");
+            AssertPublicMember<BarcodeDataRequest>("Longitude", typeof(double), "lan");
+            AssertPublicMember<BarcodeDataRequest>("TimestampDate", typeof(long), "timestamp_date");
+            AssertPublicMember<BarcodeDataRequest>("TimestampUtc", typeof(long), "timestamp_utc");
+            var changed = R4MeUtils.GetPropertiesWithDifferentValues(CreateBarcode(2), CreateBarcode(0), out var error);
+            Assert.That(error, Is.Empty);
+            Assert.That(changed, Does.Contain("Latitude"));
+            Assert.That(changed, Does.Contain("Longitude"));
+            Assert.That(changed, Does.Contain("TimestampDate"));
+            Assert.That(changed, Does.Contain("TimestampUtc"));
+        }
+
+        [Test]
+        public void DynamicInsertPublicMetadataAndReflectionRemainCompatible()
+        {
+            AssertPublicMember<DynamicInsertRequest>("MaxIncreasePercentAllowed", typeof(int), "max_increase_percent_allowed");
+            var property = typeof(DynamicInsertRequest).GetProperty("MaxIncreasePercentAllowed");
+            Assert.That(property.GetCustomAttribute<System.ComponentModel.DefaultValueAttribute>().Value, Is.EqualTo(500));
+            var changed = R4MeUtils.GetPropertiesWithDifferentValues(CreateDynamicInsert(2), CreateDynamicInsert(0), out var error);
+            Assert.That(error, Is.Empty);
+            Assert.That(changed, Does.Contain("MaxIncreasePercentAllowed"));
+        }
+
+        private static void AssertPublicMember<T>(string name, Type type, string wireName)
+        {
+            var property = typeof(T).GetProperty(name);
+            Assert.That(property.PropertyType, Is.EqualTo(type));
+            var member = property.GetCustomAttribute<DataMemberAttribute>();
+            Assert.That(member, Is.Not.Null);
+            Assert.That(member.Name, Is.EqualTo(wireName));
+            Assert.That(member.EmitDefaultValue, Is.False);
+            Assert.That(property.GetCustomAttribute<IgnoreDataMemberAttribute>(), Is.Null);
         }
 
         private static BarcodeDataRequest CreateBarcode(int state)
