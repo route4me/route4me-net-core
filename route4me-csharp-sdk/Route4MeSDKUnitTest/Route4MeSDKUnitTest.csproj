@@ -228,6 +228,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\Locations\LocationListExample.cs" Link="Examples\LocationListExample.cs" />
     <ProjectReference Include="..\Route4MeSDKLibrary\Route4MeSDKLibrary.csproj" />
   </ItemGroup>
 
