@@ -721,7 +721,7 @@ namespace Route4MeSDK
 
                     if (addr.SequenceNo != addr1.SequenceNo)
                         resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
-                    else if (addr.IsDepot != addr1.IsDepot)
+                    if (addr.IsDepot != addr1.IsDepot)
                         resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
 
                     resequenceJson += "},";
@@ -960,7 +960,7 @@ namespace Route4MeSDK
 
                     if (addr.SequenceNo != addr1.SequenceNo)
                         resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
-                    else if (addr.IsDepot != addr1.IsDepot)
+                    if (addr.IsDepot != addr1.IsDepot)
                         resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
 
                     resequenceJson += "},";
