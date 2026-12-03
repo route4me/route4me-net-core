@@ -1,4 +1,4 @@
-name: AI Code Risk & Compatibility Analysis (Gemini)
+name: AI Code Risk & Compatibility Analysis
 
 on:
   pull_request:
