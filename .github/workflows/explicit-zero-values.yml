@@ -8,6 +8,7 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/DynamicInsertRequest.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBarcodeManagerV5.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/ExplicitNumericRequestContent.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ExplicitZeroValueTests.cs'
@@ -55,9 +56,21 @@ jobs:
             'GenericBarcodeSerializersKeepExistingContract(False)',
             'GenericBarcodeSerializersKeepExistingContract(True)',
             'GenericDynamicInsertSerializersKeepExistingContract(False)',
-            'GenericDynamicInsertSerializersKeepExistingContract(True)'
+            'GenericDynamicInsertSerializersKeepExistingContract(True)',
+            'BarcodeSyncNonzeroSerializationFailureKeepsResultResponse',
+            'BarcodeSyncZeroSerializationFailureKeepsResultResponse',
+            'BarcodeAsyncNonzeroSerializationFailureKeepsResultResponse',
+            'BarcodeAsyncZeroSerializationFailureKeepsResultResponse',
+            'DynamicInsertSyncNonzeroSerializationFailureKeepsResultResponse',
+            'DynamicInsertSyncZeroSerializationFailureKeepsResultResponse',
+            'DynamicInsertAsyncNonzeroSerializationFailureKeepsResultResponse',
+            'DynamicInsertAsyncZeroSerializationFailureKeepsResultResponse',
+            'DynamicDispatchSyncNonzeroSerializationFailureKeepsResultResponse',
+            'DynamicDispatchSyncZeroSerializationFailureKeepsResultResponse',
+            'DynamicDispatchAsyncNonzeroSerializationFailureKeepsResultResponse',
+            'DynamicDispatchAsyncZeroSerializationFailureKeepsResultResponse'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all twenty-four numeric value cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all thirty-six numeric value and error compatibility cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

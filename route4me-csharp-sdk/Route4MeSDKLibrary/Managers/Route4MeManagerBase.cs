@@ -153,6 +153,46 @@ namespace Route4MeSDKLibrary.Managers
             bool serializeBodyWithNewtonJson = false)
             where T : class
         {
+            return await GetJsonObjectFromAPICoreAsync<T>(optimizationParameters, url, httpMethod,
+                httpContent, parseWithNewtonJson, isString, mandatoryFields, serializeBodyWithNewtonJson, null)
+                .ConfigureAwait(false);
+        }
+
+        internal async Task<Tuple<T, ResultResponse>> GetJsonObjectWithContentFactoryAsync<T>(
+            GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            Func<HttpContent> contentFactory)
+            where T : class
+        {
+            var result = await GetJsonObjectAndJobWithContentFactoryAsync<T>(optimizationParameters,
+                url, httpMethod, contentFactory).ConfigureAwait(false);
+            return new Tuple<T, ResultResponse>(result.Item1, result.Item2);
+        }
+
+        internal Task<Tuple<T, ResultResponse, string>> GetJsonObjectAndJobWithContentFactoryAsync<T>(
+            GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            Func<HttpContent> contentFactory)
+            where T : class
+        {
+            return GetJsonObjectFromAPICoreAsync<T>(optimizationParameters, url, httpMethod,
+                null, false, false, null, false, contentFactory);
+        }
+
+        private async Task<Tuple<T, ResultResponse, string>> GetJsonObjectFromAPICoreAsync<T>(
+            GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            HttpContent httpContent,
+            bool parseWithNewtonJson,
+            bool isString,
+            string[] mandatoryFields,
+            bool serializeBodyWithNewtonJson,
+            Func<HttpContent> contentFactory)
+            where T : class
+        {
             var result = default(T);
             var resultResponse = default(ResultResponse);
             string jobId = default(string);
@@ -166,7 +206,9 @@ namespace Route4MeSDKLibrary.Managers
             {
                 using (var httpClientHolder =
                        HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority), v5 ? ApiKey : null, Logger))
+                using (var generatedContent = contentFactory?.Invoke())
                 {
+                    httpContent = generatedContent ?? httpContent;
                     switch (httpMethod)
                     {
                         case HttpMethodType.Get:
@@ -438,6 +480,34 @@ namespace Route4MeSDKLibrary.Managers
         )
             where T : class
         {
+            return GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
+                httpContent, isString, parseWithNewtonJson, out resultResponse,
+                mandatoryFields, serializeBodyWithNewtonJson, null);
+        }
+
+        internal T GetJsonObjectWithContentFactory<T>(GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            Func<HttpContent> contentFactory,
+            out ResultResponse resultResponse)
+            where T : class
+        {
+            return GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod,
+                null, false, false, out resultResponse, null, false, contentFactory);
+        }
+
+        private T GetJsonObjectFromAPICore<T>(GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            HttpContent httpContent,
+            bool isString,
+            bool parseWithNewtonJson,
+            out ResultResponse resultResponse,
+            string[] mandatoryFields,
+            bool serializeBodyWithNewtonJson,
+            Func<HttpContent> contentFactory)
+            where T : class
+        {
             var result = default(T);
             resultResponse = default;
             bool v5 = R4MeUtils.IsV5(url);
@@ -448,7 +518,9 @@ namespace Route4MeSDKLibrary.Managers
             {
                 using (var httpClientHolder =
                        HttpClientHolderManager.AcquireHttpClientHolder(uri.GetLeftPart(UriPartial.Authority), v5 ? ApiKey : null, Logger))
+                using (var generatedContent = contentFactory?.Invoke())
                 {
+                    httpContent = generatedContent ?? httpContent;
                     switch (httpMethod)
                     {
                         case HttpMethodType.Get:
