@@ -6843,8 +6843,7 @@ namespace Route4MeSDK
 
                                 // Check if successful
                                 if (response.IsCompleted &&
-                                    response.Result.IsSuccessStatusCode &&
-                                    response.Result.StatusCode == HttpStatusCode.OK)
+                                    response.Result.IsSuccessStatusCode)
                                 {
                                     var streamTask = response.Result.Content.ReadAsStreamAsync();
                                     streamTask.Wait();
@@ -6869,37 +6868,10 @@ namespace Route4MeSDK
 
                                     try
                                     {
-                                        errorResponse = default;
+                                        var streamTask = response.Result.Content.ReadAsStreamAsync();
+                                        streamTask.Wait();
 
-                                        if (response.Result.Content is StreamContent)
-                                        {
-                                            var streamTask = ((StreamContent)response.Result.Content).ReadAsStreamAsync();
-                                            streamTask.Wait();
-
-                                            errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
-                                        }
-                                        else if (response.Result.Content.GetType().ToString().ToLower().Contains("httpconnectionresponsecontent"))
-                                        {
-                                            var content2 = response.Result.Content;
-
-                                            if (isString)
-                                            {
-                                                result = content2.ReadAsStreamAsync().Result.ReadString() as T;
-                                            }
-                                            else
-                                            {
-                                                result = parseWithNewtonJson
-                                                    ? content2.ReadAsStreamAsync().Result.ReadObjectNew<T>()
-                                                    : content2.ReadAsStreamAsync().Result.ReadObject<T>();
-                                            }
-                                        }
-                                        else
-                                        {
-                                            errorResponse = new ErrorResponse();
-                                            errorResponse.Errors.Add($"Status code: {response.Result.StatusCode}");
-                                            if ((response?.Exception?.Message ?? null) != null) errorResponse.Errors.Add($"Message: {response.Exception.Message}");
-
-                                        }
+                                        errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
                                     }
                                     catch (Exception) // If cannot read ErrorResponse from the stream, try another way
                                     {
@@ -7034,10 +7006,9 @@ namespace Route4MeSDK
                                 response.Wait();
 
                                 // Check if successful
-                                if (response.IsCompleted && response.Result.IsSuccessStatusCode &&
-                                    response.Result.Content is StreamContent)
+                                if (response.IsCompleted && response.Result.IsSuccessStatusCode)
                                 {
-                                    var streamTask = ((StreamContent)response.Result.Content).ReadAsStreamAsync();
+                                    var streamTask = response.Result.Content.ReadAsStreamAsync();
                                     streamTask.Wait();
 
                                     if (streamTask.IsCompleted) result = streamTask.Result.ReadString();
@@ -7048,29 +7019,10 @@ namespace Route4MeSDK
 
                                     try
                                     {
-                                        errorResponse = default;
+                                        var streamTask = response.Result.Content.ReadAsStreamAsync();
+                                        streamTask.Wait();
 
-                                        if (response.Result.Content is StreamContent)
-                                        {
-                                            var streamTask = ((StreamContent)response.Result.Content).ReadAsStreamAsync();
-                                            streamTask.Wait();
-
-                                            errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
-                                        }
-                                        else if (response.Result.Content.GetType().ToString().ToLower().Contains("httpconnectionresponsecontent"))
-                                        {
-                                            var content2 = response.Result.Content;
-
-                                            result = content2.ReadAsStreamAsync().Result.ReadString();
-
-                                        }
-                                        else
-                                        {
-                                            errorResponse = new ErrorResponse();
-                                            errorResponse.Errors.Add($"Status code: {response.Result.StatusCode}");
-                                            if ((response?.Exception?.Message ?? null) != null) errorResponse.Errors.Add($"Message: {response.Exception.Message}");
-
-                                        }
+                                        errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
                                     }
                                     catch (Exception)
                                     {
@@ -7193,9 +7145,9 @@ namespace Route4MeSDK
                                 var response = await httpClientHolder.HttpClient.SendAsync(request).ConfigureAwait(false);
 
                                 // Check if successful
-                                if (response.IsSuccessStatusCode && response.Content is StreamContent)
+                                if (response.IsSuccessStatusCode)
                                 {
-                                    var stream = await ((StreamContent)response.Content).ReadAsStreamAsync().ConfigureAwait(false);
+                                    var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
 
                                     result = stream.ReadString() as T;
                                 }
@@ -7205,7 +7157,7 @@ namespace Route4MeSDK
 
                                     try
                                     {
-                                        var stream = await ((StreamContent)response.Content).ReadAsStreamAsync().ConfigureAwait(false);
+                                        var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
 
                                         errorResponse = stream.ReadObject<ErrorResponse>();
                                     }
