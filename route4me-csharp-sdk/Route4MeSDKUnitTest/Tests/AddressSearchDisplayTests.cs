@@ -17,6 +17,7 @@ using Route4MeSDK.DataTypes;
 using Route4MeSDK.QueryTypes;
 
 using Route4MeSDKLibrary;
+using Route4MeSDKLibrary.DataTypes;
 
 namespace Route4MeSDKUnitTest.Tests
 {
