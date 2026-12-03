@@ -21,6 +21,17 @@ namespace Route4MeSDK.DataTypes.V5
         public long? MemberIId { get; set; }
 
         /// <summary>
+        ///     Account member ID. Alias for <see cref="MemberIId"/>.
+        /// </summary>
+        [IgnoreDataMember]
+        [Newtonsoft.Json.JsonIgnore]
+        public long? MemberId
+        {
+            get => MemberIId;
+            set => MemberIId = value;
+        }
+
+        /// <summary>
         ///     Account API key
         /// </summary>
         [DataMember(Name = "api_key", EmitDefaultValue = false)]
