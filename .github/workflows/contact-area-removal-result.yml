@@ -1,0 +1,43 @@
+name: Offline contact area removal result regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/contact-area-removal-result.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ContactAreaRemovalResultTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  contact-area-removal-result:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory removal result regressions
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~ContactAreaRemovalResultTests --logger 'trx;LogFileName=contact-area-removal.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/contact-area-removal.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'RemovalResultMatchesErrorResponse(False,"Success")',
+            'RemovalResultMatchesErrorResponse(True,"Success")',
+            'RemovalResultMatchesErrorResponse(False,"HttpError")',
+            'RemovalResultMatchesErrorResponse(True,"HttpError")',
+            'RemovalResultMatchesErrorResponse(False,"TransportError")',
+            'RemovalResultMatchesErrorResponse(True,"TransportError")'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all six contact area removal cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
