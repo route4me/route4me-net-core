@@ -6,6 +6,7 @@ on:
       - '.github/workflows/vehicle-track-example.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleTrackReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehiclePointResponseReader.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleTrackResponse.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
