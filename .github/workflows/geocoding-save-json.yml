@@ -1,0 +1,37 @@
+name: Offline geocoding save JSON regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/geocoding-save-json.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/GeocodingSaveJsonTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  geocoding-save-json:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory geocoding save tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.GeocodingSaveJsonTests' --logger 'trx;LogFileName=geocoding-save-json.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/geocoding-save-json.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('SyncSavesAlphanumericIdAsString', 'AsyncSavesAlphanumericIdAsString', 'SyncEscapesIdCharacters', 'AsyncEscapesIdCharacters', 'SyncPreservesNumericLookingString', 'AsyncPreservesNumericLookingString', 'SyncPreservesRejectedStatus', 'AsyncPreservesRejectedStatus')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all eight geocoding save tests to run.' }
+          foreach ($case in $expected) {
+            $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+            if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+          }
