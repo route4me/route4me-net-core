@@ -6167,7 +6167,7 @@ namespace Route4MeSDK
             out string errorString)
         {
             var result = GetJsonObjectFromAPI<TelematicsConnection[]>(vendorParams,
-                R4MEInfrastructureSettings.TelematicsVendorsHost,
+                R4MEInfrastructureSettings.TelematicsConnection,
                 HttpMethodType.Get,
                 out errorString);
 
@@ -6182,7 +6182,7 @@ namespace Route4MeSDK
         public Task<Tuple<TelematicsConnection[], string>> GetTelematicsConnectionsAsync(TelematicsVendorParameters vendorParams)
         {
             return GetJsonObjectFromAPIAsync<TelematicsConnection[]>(vendorParams,
-                R4MEInfrastructureSettings.TelematicsVendorsHost,
+                R4MEInfrastructureSettings.TelematicsConnection,
                 HttpMethodType.Get);
         }
 
