@@ -28,6 +28,7 @@ namespace Route4MeSDK.Examples
                 RouteId = SD10Stops_route_id_V5,
                 StrNoteContents = "Test note created at " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 AddressId = (long)SD10Stops_route_V5.Addresses[1].RouteDestinationId,
+                // For a drop-off note, also set UploadType = "dropoff".
                 DeviceType = "web"
             };
 
