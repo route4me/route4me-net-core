@@ -5776,7 +5776,7 @@ namespace Route4MeSDK
 
             return GetJsonObjectFromAPI<VehicleV4Response>(vehParams,
                 R4MEInfrastructureSettings.Vehicle_V4 + "/" + vehParams.VehicleId,
-                HttpMethodType.Get,
+                HttpMethodType.Delete,
                 out errorString);
         }
 
@@ -5795,7 +5795,7 @@ namespace Route4MeSDK
 
             return GetJsonObjectFromAPIAsync<VehicleV4Response>(vehParams,
                 R4MEInfrastructureSettings.Vehicle_V4 + "/" + vehParams.VehicleId,
-                HttpMethodType.Get);
+                HttpMethodType.Delete);
         }
 
         #endregion
