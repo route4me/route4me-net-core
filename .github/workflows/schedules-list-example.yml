@@ -1,0 +1,70 @@
+name: Offline schedules list example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/schedules-list-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/Schedules/SchedulesListExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/SchedulesListExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  schedules-list-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke schedule listing in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~SchedulesListExampleTests --logger 'trx;LogFileName=schedules-list-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/schedules-list-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'ListsScheduleDefinitionsOnly(False)',
+            'ListsScheduleDefinitionsOnly(True)',
+            'EmptyCollectionIsSuccessful(False)',
+            'EmptyCollectionIsSuccessful(True)',
+            'UnusableCollectionReturnsFailure(0)',
+            'UnusableCollectionReturnsFailure(1)',
+            'UnusableCollectionReturnsFailure(2)',
+            'UnusableCollectionReturnsFailure(3)',
+            'UnusableCollectionReturnsFailure(4)',
+            'UnusableCollectionReturnsFailure(5)',
+            'UnusableCollectionReturnsFailure(6)',
+            'UnusableCollectionReturnsFailure(7)',
+            'MalformedJsonReturnsGenericFailure(False)',
+            'MalformedJsonReturnsGenericFailure(True)',
+            'HttpFailureDoesNotPrintResponseOrCredentials(False)',
+            'HttpFailureDoesNotPrintResponseOrCredentials(True)',
+            'NullCollectionEntriesAreSkipped(False)',
+            'NullCollectionEntriesAreSkipped(True)',
+            'InvalidArgumentsSendNoRequests(0)',
+            'InvalidArgumentsSendNoRequests(1)',
+            'InvalidArgumentsSendNoRequests(2)',
+            'InvalidArgumentsSendNoRequests(3)',
+            'InvalidArgumentsSendNoRequests(4)',
+            'InvalidArgumentsSendNoRequests(5)',
+            'InvalidArgumentsSendNoRequests(6)',
+            'HelpNeedsNoKeyAndSendsNoRequest',
+            'MissingKeySendsNoRequest'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all twenty-seven schedule list cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
