@@ -16,11 +16,11 @@ namespace Route4MeSDK.Examples
                 return 0;
             }
 
-            var limit = 10;
-            var offset = 0;
+            uint limit = 10;
+            uint offset = 0;
             if (args.Length < 1 || args.Length > 3 || args[0] != "activity-feed" ||
-                (args.Length > 1 && (!int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit < 1)) ||
-                (args.Length > 2 && (!int.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out offset) || offset < 0)))
+                (args.Length > 1 && (!uint.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out limit) || limit < 1)) ||
+                (args.Length > 2 && !uint.TryParse(args[2], NumberStyles.None, CultureInfo.InvariantCulture, out offset)))
             {
                 Console.Error.WriteLine(usage);
                 return 2;
