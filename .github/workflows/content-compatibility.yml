@@ -1,0 +1,43 @@
+name: Offline HTTP content compatibility regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/content-compatibility.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeConfig.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ContentCompatibilityTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  content-compatibility:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory content compatibility tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.ContentCompatibilityTests' --logger 'trx;LogFileName=content-compatibility.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/content-compatibility.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $groups = @('JsonPutSuccess', 'JsonPutCreated', 'JsonPutError', 'XmlDeleteSuccess', 'XmlDeleteError', 'XmlDeleteAsyncSuccess', 'XmlDeleteAsyncError')
+          $contents = @('StringContent', 'ByteArrayContent', 'StreamContent', 'ConnectionContent')
+          if ($tests.Count -ne 28) { throw 'Expected all 28 content compatibility tests to run.' }
+          foreach ($group in $groups) {
+            foreach ($content in $contents) {
+              $case = "${group}_${content}"
+              $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+              if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+            }
+          }
