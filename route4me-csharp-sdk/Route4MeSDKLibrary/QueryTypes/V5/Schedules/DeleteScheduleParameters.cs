@@ -18,7 +18,7 @@ namespace Route4MeSDKLibrary.QueryTypes.V5.Schedules
         /// <summary>
         /// Delete the Schedule that matches the specified Schedule ID. If the deleted Schedule has one or multiple associated Routes, these Routes are also deleted.
         /// </summary>
-        [HttpQueryMember(Name = "with-routes ", EmitDefaultValue = false)]
+        [HttpQueryMember(Name = "with-routes", EmitDefaultValue = false)]
         public bool WithRoutes { get; set; }
     }
 }
