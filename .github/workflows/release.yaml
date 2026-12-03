@@ -12,6 +12,7 @@ on:
 
 jobs:
   release:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'fix/offline-')
     name: release
     runs-on: ubuntu-latest
     steps:
