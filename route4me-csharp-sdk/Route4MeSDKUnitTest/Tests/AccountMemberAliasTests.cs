@@ -3,6 +3,8 @@ using System.Reflection;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
+using System.Xml.Linq;
+using System.Xml.Serialization;
 
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -93,6 +95,33 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(alias.GetCustomAttribute<DataMemberAttribute>(), Is.Null);
             Assert.That(alias.GetCustomAttribute<IgnoreDataMemberAttribute>(), Is.Not.Null);
             Assert.That(alias.GetCustomAttribute<JsonIgnoreAttribute>(), Is.Not.Null);
+        }
+
+        [Test]
+        public void SystemTextJsonPreservesOriginalPropertyName()
+        {
+            var profile = new AccountProfile { MemberId = 123 };
+            var json = System.Text.Json.JsonSerializer.Serialize(profile);
+            var fields = JObject.Parse(json);
+            Assert.That((long)fields["MemberIId"], Is.EqualTo(123));
+            Assert.That(fields.Property("MemberId"), Is.Null);
+            Assert.That(System.Text.Json.JsonSerializer.Deserialize<AccountProfile>(json).MemberId, Is.EqualTo(123));
+        }
+
+        [Test]
+        public void XmlSerializerPreservesOriginalPropertyName()
+        {
+            var serializer = new XmlSerializer(typeof(AccountProfile));
+            using (var writer = new StringWriter())
+            {
+                serializer.Serialize(writer, new AccountProfile { MemberId = 123 });
+                var xml = writer.ToString();
+                var fields = XDocument.Parse(xml).Root;
+                Assert.That(fields.Element("MemberIId").Value, Is.EqualTo("123"));
+                Assert.That(fields.Element("MemberId"), Is.Null);
+                using (var reader = new StringReader(xml))
+                    Assert.That(((AccountProfile)serializer.Deserialize(reader)).MemberId, Is.EqualTo(123));
+            }
         }
 
         private static string Serialize(AccountProfile profile, int serializer)

@@ -41,9 +41,11 @@ jobs:
             'ExistingReadersPopulateBothPropertyNames(True,1)',
             'ExistingReadersPopulateBothPropertyNames(True,2)',
             'BothNamesShareTheSameNullableValue',
-            'LegacyReaderMetadataIsPreserved'
+            'LegacyReaderMetadataIsPreserved',
+            'SystemTextJsonPreservesOriginalPropertyName',
+            'XmlSerializerPreservesOriginalPropertyName'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all thirteen account member alias cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all fifteen account member alias cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

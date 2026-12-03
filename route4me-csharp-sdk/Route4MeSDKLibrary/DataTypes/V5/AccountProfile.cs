@@ -25,6 +25,8 @@ namespace Route4MeSDK.DataTypes.V5
         /// </summary>
         [IgnoreDataMember]
         [Newtonsoft.Json.JsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
+        [System.Xml.Serialization.XmlIgnore]
         public long? MemberId
         {
             get => MemberIId;
