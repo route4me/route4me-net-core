@@ -524,7 +524,7 @@ namespace Route4MeSDKLibrary.Managers
                                         }
                                         else
                                         {
-                                            task = httpClientHolder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content);
+                                            task = httpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content);
                                         }
 
                                         task.Wait();

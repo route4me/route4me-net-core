@@ -1,11 +1,11 @@
-name: Offline POST timeout regression
+name: Offline POST timeout regressions
 
 on:
   pull_request:
     paths:
       - '.github/workflows/post-request-timeout.yml'
-      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientExtensions.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeConfig.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/PostRequestTimeoutTests.cs'
@@ -15,6 +15,10 @@ permissions:
 
 jobs:
   post-timeout:
+    strategy:
+      fail-fast: false
+      matrix:
+        manager: [Legacy, V5]
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -22,18 +26,20 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Run the in-memory POST cancellation test
-        run: >
-          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj
-          --configuration Release
-          --filter "FullyQualifiedName=Route4MeSDKUnitTest.Tests.PostRequestTimeoutTests.SynchronousPostCancelsAnOutstandingRequest"
-          --logger "trx;LogFileName=post-timeout.trx"
-          --results-directory TestResults
-      - name: Verify the selected test ran and passed
+      - name: Run the in-memory POST timeout tests
         shell: pwsh
+        env:
+          MANAGER: ${{ matrix.manager }}
         run: |
+          $fixture = 'Route4MeSDKUnitTest.Tests.PostRequestTimeoutTests'
+          $short = "$($env:MANAGER)PostHonorsShortTimeout"
+          $long = "$($env:MANAGER)PostCanExceedFiveMinutes"
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter "FullyQualifiedName=$fixture.$short|FullyQualifiedName=$fixture.$long" --logger "trx;LogFileName=post-timeout.trx" --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/post-timeout.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
-          if ($tests.Count -ne 1 -or $tests[0].testName -ne 'SynchronousPostCancelsAnOutstandingRequest' -or $tests[0].outcome -ne 'Passed') {
-            throw 'Expected one passing POST timeout regression.'
+          $expected = @($short, $long)
+          if ($tests.Count -ne 2 -or (Compare-Object $expected @($tests.testName)) -or @($tests | Where-Object outcome -ne 'Passed').Count) {
+            throw "Expected both $env:MANAGER POST timeout tests to pass."
           }
