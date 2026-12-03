@@ -1,0 +1,32 @@
+name: Offline retry jitter regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/retry-jitter.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Resilience/HttpResiliencePolicy.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RetryJitterTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  retry-jitter:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify retries without external calls
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~RetryJitterTests --logger 'trx;LogFileName=retry-jitter.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/retry-jitter.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 11 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'Expected all 11 offline retry jitter cases to run and pass.'
+          }
