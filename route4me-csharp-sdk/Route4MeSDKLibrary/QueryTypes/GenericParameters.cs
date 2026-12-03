@@ -97,10 +97,11 @@ namespace Route4MeSDK.QueryTypes
                 }
             }
 
-            var apiKeyStr = string.IsNullOrEmpty(apiKey) ? "?" : string.Format("?api_key={0}", apiKey);
-            var result = paramsCollection.Count > 0 ? string.Format("{0}&{1}", apiKeyStr, paramsCollection) : apiKeyStr;
+            if (string.IsNullOrEmpty(apiKey))
+                return "?" + paramsCollection;
 
-            return result;
+            var prefix = "?api_key=" + apiKey;
+            return paramsCollection.Count == 0 ? prefix : prefix + "&" + paramsCollection;
         }
 
         #endregion
