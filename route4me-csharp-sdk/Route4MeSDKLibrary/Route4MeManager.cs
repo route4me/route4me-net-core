@@ -6692,7 +6692,7 @@ namespace Route4MeSDK
                                                     Errors = new List<string> { response.ReasonPhrase }
                                                 };
 
-                                                var reqMessage = response.RequestMessage?.Content.ReadAsStringAsync()
+                                                var reqMessage = response.RequestMessage?.Content?.ReadAsStringAsync()
                                                     .Result ?? "";
 
                                                 if (reqMessage != "")
@@ -7081,8 +7081,8 @@ namespace Route4MeSDK
                                                 Errors = new List<string> { response.Result.ReasonPhrase }
                                             };
 
-                                            var reqMessage = response.Result?.RequestMessage?.Content
-                                                .ReadAsStringAsync().Result ?? "";
+                                            var reqMessage = response.Result?.RequestMessage?.Content?.ReadAsStringAsync()
+                                                .Result ?? "";
 
                                             if (reqMessage != "")
                                                 errorResponse.Errors.Add(
@@ -7218,7 +7218,7 @@ namespace Route4MeSDK
                                                 Errors = new List<string> { response.ReasonPhrase }
                                             };
 
-                                            var reqMessage = response.RequestMessage?.Content.ReadAsStringAsync()
+                                            var reqMessage = response.RequestMessage?.Content?.ReadAsStringAsync()
                                                 .Result ?? "";
 
                                             if (reqMessage != "")
