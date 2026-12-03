@@ -61,9 +61,10 @@ namespace Route4MeSDKLibrary.Managers
         {
             saveAddressBarcodesParameters.PrepareForSerialization();
 
-            return GetJsonObjectFromAPI<StatusResponse>(saveAddressBarcodesParameters,
+            return GetJsonObjectWithContentFactory<StatusResponse>(saveAddressBarcodesParameters,
                 R4MEInfrastructureSettingsV5.AddressBarcodes,
                 HttpMethodType.Post,
+                () => ExplicitNumericRequestContent.Create(saveAddressBarcodesParameters),
                 out resultResponse);
         }
 
@@ -76,9 +77,10 @@ namespace Route4MeSDKLibrary.Managers
         {
             saveAddressBarcodesParameters.PrepareForSerialization();
 
-            return GetJsonObjectFromAPIAsync<StatusResponse>(saveAddressBarcodesParameters,
+            return GetJsonObjectWithContentFactoryAsync<StatusResponse>(saveAddressBarcodesParameters,
                 R4MEInfrastructureSettingsV5.AddressBarcodes,
-                HttpMethodType.Post);
+                HttpMethodType.Post,
+                () => ExplicitNumericRequestContent.Create(saveAddressBarcodesParameters));
         }
     }
 }
