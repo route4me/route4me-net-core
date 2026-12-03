@@ -125,6 +125,9 @@ namespace Route4MeSDKUnitTest.Tests
 
             Assert.That(_handler.RequestCount, Is.EqualTo(1));
             Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Put));
+            Assert.That(_handler.Uri.AbsolutePath, Is.EqualTo(optimization
+                ? "/api.v4/optimization_problem.php"
+                : "/api.v4/address.php"));
             var body = JObject.Parse(_handler.RequestBody);
             Assert.That((string)body["address"], Is.EqualTo(input.AddressString));
             Assert.That((string)body["alias"], Is.EqualTo(input.Alias));
@@ -144,12 +147,14 @@ namespace Route4MeSDKUnitTest.Tests
             public string RequestBody { get; private set; }
             public int RequestCount { get; private set; }
             public HttpMethod Method { get; private set; }
+            public Uri Uri { get; private set; }
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
                 CancellationToken cancellationToken)
             {
                 RequestCount++;
                 Method = request.Method;
+                Uri = request.RequestUri;
                 RequestBody = await request.Content.ReadAsStringAsync();
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
