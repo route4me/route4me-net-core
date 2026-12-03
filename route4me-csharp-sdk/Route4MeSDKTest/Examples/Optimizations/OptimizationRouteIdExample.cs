@@ -27,7 +27,8 @@ namespace Route4MeSDK.Examples
             }
 
             if ((args.Length != 2 && args.Length != 3) || args[0] != "route-id" ||
-                string.IsNullOrWhiteSpace(args[1]) || (args.Length == 3 && args[2] != "--async"))
+                string.IsNullOrWhiteSpace(args[1]) || args[1] == "--async" || args[1] == "--help" ||
+                (args.Length == 3 && args[2] != "--async"))
             {
                 PrintUsage();
                 return 2;
