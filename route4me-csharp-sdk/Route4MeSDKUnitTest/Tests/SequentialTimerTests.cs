@@ -4,7 +4,7 @@ using System.Threading.Tasks;
 
 using NUnit.Framework;
 
-using Route4MeSDK;
+using Route4MeSDKLibrary;
 
 namespace Route4MeSDKUnitTest.Tests
 {
