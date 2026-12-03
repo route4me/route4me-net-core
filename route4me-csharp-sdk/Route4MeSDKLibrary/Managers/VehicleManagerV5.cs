@@ -1,14 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
-
-using Newtonsoft.Json;
-using Newtonsoft.Json.Linq;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
@@ -871,7 +867,7 @@ namespace Route4MeSDKLibrary.Managers
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleParameters.VehicleId + "/" + "track",
                 HttpMethodType.Get,
                 false,
-                true,
+                false,
                 out resultResponse);
 
             return result?.ToResponse();
@@ -895,7 +891,7 @@ namespace Route4MeSDKLibrary.Managers
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleParameters.VehicleId + "/" + "track",
                 HttpMethodType.Get,
                 null,
-                true,
+                false,
                 false));
         }
 
@@ -904,70 +900,6 @@ namespace Route4MeSDKLibrary.Managers
         {
             var result = await request.ConfigureAwait(false);
             return Tuple.Create(result.Item1?.ToResponse(), result.Item2);
-        }
-
-        [JsonObject(MemberSerialization.OptIn)]
-        private sealed class VehicleTrackReadResponse
-        {
-            [JsonProperty("data", ItemConverterType = typeof(VehicleTrackItemReader))]
-            public VehicleTrackItem[] Data { get; set; }
-
-            public VehicleTrackResponse ToResponse()
-            {
-                return VehicleTrackResponse.FromTrackData(Data);
-            }
-        }
-
-        private sealed class VehicleTrackItemReader : JsonConverter
-        {
-            public override bool CanWrite => false;
-
-            public override bool CanConvert(Type objectType) => objectType == typeof(VehicleTrackItem);
-
-            public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
-            {
-                if (reader.TokenType == JsonToken.Null) return null;
-                var previousDateHandling = reader.DateParseHandling;
-                JObject point;
-                try
-                {
-                    reader.DateParseHandling = DateParseHandling.None;
-                    point = JObject.Load(reader);
-                }
-                finally
-                {
-                    reader.DateParseHandling = previousDateHandling;
-                }
-
-                // Normalize one point at a time and keep explicit legacy null/zero values.
-                CopyVehicleTrackField(point, "vehicle_id", nameof(VehicleTrackItem.VehicleId));
-                CopyVehicleTrackField(point, "member_id", nameof(VehicleTrackItem.MemberId));
-                CopyVehicleTrackField(point, "lat", nameof(VehicleTrackItem.Latitude));
-                CopyVehicleTrackField(point, "lng", nameof(VehicleTrackItem.Longitude));
-                CopyVehicleTrackField(point, "altitude", nameof(VehicleTrackItem.Altitude));
-                CopyVehicleTrackField(point, "speed", nameof(VehicleTrackItem.Speed));
-                CopyVehicleTrackField(point, "timestamp", nameof(VehicleTrackItem.Timestamp));
-
-                using (var stream = new MemoryStream())
-                {
-                    using (var writer = new JsonTextWriter(new StreamWriter(stream, new UTF8Encoding(false), 1024, true)))
-                    {
-                        point.WriteTo(writer);
-                        writer.Flush();
-                    }
-                    stream.Position = 0;
-                    return stream.ReadObject<VehicleTrackItem>();
-                }
-            }
-
-            public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
-                => throw new NotSupportedException();
-        }
-
-        private static void CopyVehicleTrackField(JObject point, string mappedName, string legacyName)
-        {
-            if (point.Property(legacyName) == null && point.TryGetValue(mappedName, out var value))
-                point.Add(legacyName, value.DeepClone());
         }
 
         /// <summary>

@@ -185,10 +185,12 @@ namespace Route4MeSDKUnitTest.Tests
 
         [TestCase(0)]
         [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
         public async Task TrailingMalformedInputReturnsAnError(int scenario)
         {
-            _handler.Body = LegacyResponse + " unexpected";
-            var result = await ReadTrack(scenario == 1);
+            _handler.Body = LegacyResponse + (scenario < 2 ? " unexpected" : " {}");
+            var result = await ReadTrack(scenario % 2 == 1);
             Assert.That(result.Item1, Is.Null);
             Assert.That(result.Item2.Status, Is.False);
             Assert.That(result.Item2.Messages["Error"][0], Is.Not.Empty);
@@ -225,6 +227,46 @@ namespace Route4MeSDKUnitTest.Tests
             else if (scenario < 6) Assert.That(result.Item1.Data, Is.Null);
             else if (scenario < 8) Assert.That(result.Item1.Data, Is.Empty);
             else Assert.That(result.Item1.Data, Is.EqualTo(new VehicleTrackItem[] { null }));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public async Task EnvelopeBehaviorMatchesTheOriginalReader(int scenario)
+        {
+            var payloads = new[] { "true", "false", LegacyResponse.Replace("\"data\":", "\"Data\":"), LegacyResponse };
+            _handler.Body = payloads[scenario / 2];
+            VehicleTrackResponse baseline = null;
+            Exception baselineError = null;
+            try
+            {
+                using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_handler.Body)))
+                    baseline = stream.ReadObject<VehicleTrackResponse>();
+            }
+            catch (Exception error)
+            {
+                baselineError = error;
+            }
+
+            var result = await ReadTrack(scenario % 2 == 1);
+            if (scenario < 4)
+            {
+                Assert.That(baselineError, Is.Not.Null);
+                Assert.That(result.Item1, Is.Null);
+                Assert.That(result.Item2.Status, Is.False);
+                Assert.That(result.Item2.Messages["Error"][0], Is.Not.Empty);
+            }
+            else
+            {
+                Assert.That(baselineError, Is.Null);
+                Assert.That(result.Item2, Is.Null);
+                Assert.That(R4MeUtils.SerializeObjectToJson(result.Item1), Is.EqualTo(R4MeUtils.SerializeObjectToJson(baseline)));
+            }
         }
 
         [TestCase(0)]
