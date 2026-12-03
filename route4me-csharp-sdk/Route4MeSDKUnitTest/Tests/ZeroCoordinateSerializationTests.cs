@@ -4,6 +4,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Threading;
@@ -222,6 +223,76 @@ namespace Route4MeSDKUnitTest.Tests
                     }
                 }
             }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OptimizationSerializationFailureMatchesTheExistingRequestHelper(bool useAsync)
+        {
+            var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
+            var cache = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var cacheLock = holderType.GetField("SyncRoot", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var origin = new Uri(R4MEInfrastructureSettings.ApiHost).GetLeftPart(UriPartial.Authority);
+            var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
+            object previousClient;
+            using (var handler = new CaptureHandler())
+            {
+                lock (cacheLock)
+                {
+                    previousClient = cache[origin];
+                    cache.Remove(origin);
+                    Route4MeConfig.HttpMessageHandlerFactory = () => handler;
+                }
+
+                try
+                {
+                    var manager = new Route4MeManager("unused-offline-key");
+                    var parameters = new OptimizationParameters
+                    {
+                        Addresses = new Address[] { new UnserializableAddress { Latitude = 0, Longitude = 0 } }
+                    };
+                    var baseline = manager.GetJsonObjectFromAPI<DataObject>(parameters,
+                        R4MEInfrastructureSettings.ApiHost, HttpMethodType.Post, out var baselineError);
+                    Assert.That(baseline, Is.Null);
+                    Assert.That(baselineError, Is.Not.Null.And.Not.Empty);
+
+                    DataObject response;
+                    string error;
+                    if (useAsync)
+                    {
+                        var result = await manager.RunOptimizationAsync(parameters);
+                        response = result.Item1;
+                        error = result.Item2;
+                    }
+                    else
+                    {
+                        response = manager.RunOptimization(parameters, out error);
+                    }
+
+                    Assert.That(response, Is.Null);
+                    Assert.That(error, Is.EqualTo(baselineError));
+                    Assert.That(handler.RequestCount, Is.Zero);
+                }
+                finally
+                {
+                    lock (cacheLock)
+                    {
+                        var testClient = cache[origin];
+                        cache.Remove(origin);
+                        if (previousClient != null) cache.Add(origin, previousClient);
+                        Route4MeConfig.HttpMessageHandlerFactory = previousFactory;
+                        if (testClient != null)
+                            ((HttpClient)testClient.GetType().GetProperty("HttpClient").GetValue(testClient)).Dispose();
+                    }
+                }
+            }
+        }
+
+        [DataContract]
+        private sealed class UnserializableAddress : Address
+        {
+            [DataMember(Name = "unserializable")]
+            public string Unserializable => throw new InvalidOperationException("Cannot serialize the fixture address.");
         }
 
         private static JObject Serialize(Address address, string serializer)
