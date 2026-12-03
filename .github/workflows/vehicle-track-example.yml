@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/vehicle-track-example.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleTrackResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Vehicles/VehicleTracking/VehicleTrackExample.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
@@ -33,6 +35,22 @@ jobs:
           $tests = @($result.TestRun.Results.UnitTestResult)
           $expected = @(
             'ExplicitCommandReadsOnlyTheVehicleTrack',
+            'BothReadersPreserveEveryTrackField(0)',
+            'BothReadersPreserveEveryTrackField(1)',
+            'BothReadersPreserveEveryTrackField(2)',
+            'BothReadersPreserveEveryTrackField(3)',
+            'LegacyFieldsKeepPrecedenceIncludingNull(0)',
+            'LegacyFieldsKeepPrecedenceIncludingNull(1)',
+            'MalformedPayloadReturnsTheExistingErrorShape(0)',
+            'MalformedPayloadReturnsTheExistingErrorShape(1)',
+            'MalformedPayloadReturnsTheExistingErrorShape(2)',
+            'MalformedPayloadReturnsTheExistingErrorShape(3)',
+            'HttpFailureReturnsTheExistingErrorShape(0)',
+            'HttpFailureReturnsTheExistingErrorShape(1)',
+            'StandaloneSerializationKeepsItsExistingFieldNames(0)',
+            'StandaloneSerializationKeepsItsExistingFieldNames(1)',
+            'StandaloneSerializationKeepsItsExistingFieldNames(2)',
+            'PublicSerializationMetadataRemainsUnchanged',
             'HelpDoesNotSendARequest',
             'InvalidArgumentsDoNotSendARequest(0)',
             'InvalidArgumentsDoNotSendARequest(1)',
@@ -41,7 +59,7 @@ jobs:
             'MissingApiKeyDoesNotSendARequest',
             'FailedRequestReturnsNonzeroWithoutPrintingCredentials'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all eight vehicle track example cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 24 vehicle track example and response cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

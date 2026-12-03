@@ -5,6 +5,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -12,11 +13,18 @@ using System.Web;
 
 using NUnit.Framework;
 
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK;
+using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.Examples;
 using Route4MeSDK.QueryTypes;
 
 using Route4MeSDKLibrary;
+using Route4MeSDKLibrary.Managers;
+
+using VehicleParameters = Route4MeSDK.QueryTypes.V5.VehicleParameters;
 
 namespace Route4MeSDKUnitTest.Tests
 {
@@ -24,6 +32,8 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class VehicleTrackExampleTests
     {
+        private const string MappedResponse = "{\"data\":[{\"vehicle_id\":\"fixture-vehicle\",\"member_id\":123,\"lat\":1.25,\"lng\":2.5,\"altitude\":30,\"speed\":40,\"timestamp\":4102444800}]}";
+        private const string LegacyResponse = "{\"data\":[{\"VehicleId\":\"fixture-vehicle\",\"MemberId\":123,\"Latitude\":1.25,\"Longitude\":2.5,\"Altitude\":30,\"Speed\":40,\"Timestamp\":4102444800}]}";
         private static readonly string Origin = new Uri(R4MEInfrastructureSettingsV5.Vehicles).GetLeftPart(UriPartial.Authority);
         private string _previousApiKey;
         private TextWriter _previousOutput;
@@ -78,6 +88,7 @@ namespace Route4MeSDKUnitTest.Tests
         }
 
         [Test]
+        [SetCulture("en-US")]
         public void ExplicitCommandReadsOnlyTheVehicleTrack()
         {
             Assert.That(VehicleTrackExample.Run(new[] { "vehicle-track", "fixture-vehicle", "2026-01-01", "2026-01-02" }), Is.Zero);
@@ -88,7 +99,112 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(query["start"], Is.EqualTo("2026-01-01"));
             Assert.That(query["end"], Is.EqualTo("2026-01-02"));
             Assert.That(_output.ToString(), Does.Contain("Received 1 track points."));
-            Assert.That(_output.ToString(), Does.Contain("fixture-vehicle:"));
+            Assert.That(_output.ToString(), Does.Contain("fixture-vehicle: 1.25, 2.5 at 4102444800"));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public async Task BothReadersPreserveEveryTrackField(int scenario)
+        {
+            _handler.Body = scenario < 2 ? MappedResponse : LegacyResponse;
+            var result = await ReadTrack(scenario % 2 == 1);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1.Data, Has.Length.EqualTo(1));
+            var point = result.Item1.Data[0];
+            Assert.That(point.VehicleId, Is.EqualTo("fixture-vehicle"));
+            Assert.That(point.MemberId, Is.EqualTo(123L));
+            Assert.That(point.Latitude, Is.EqualTo(1.25));
+            Assert.That(point.Longitude, Is.EqualTo(2.5));
+            Assert.That(point.Altitude, Is.EqualTo(30));
+            Assert.That(point.Speed, Is.EqualTo(40));
+            Assert.That(point.Timestamp, Is.EqualTo(4102444800L));
+            Assert.That(_handler.RequestCount, Is.EqualTo(1));
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task LegacyFieldsKeepPrecedenceIncludingNull(int scenario)
+        {
+            _handler.Body = "{\"data\":[{\"VehicleId\":\"2026-01-01T00:00:00.000Z\",\"vehicle_id\":\"other\",\"lat\":1.25,\"Latitude\":null,\"timestamp\":4102444800,\"Timestamp\":0}]}";
+            var result = await ReadTrack(scenario == 1);
+            Assert.That(result.Item2, Is.Null);
+            var point = result.Item1.Data[0];
+            Assert.That(point.VehicleId, Is.EqualTo("2026-01-01T00:00:00.000Z"));
+            Assert.That(point.Latitude, Is.Null);
+            Assert.That(point.Timestamp, Is.Zero);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public async Task MalformedPayloadReturnsTheExistingErrorShape(int scenario)
+        {
+            _handler.Body = scenario < 2 ? "{\"data\":[{\"timestamp\":\"invalid-number\",\"Timestamp\":\"invalid-number\"}]}" : "{";
+            var result = await ReadTrack(scenario % 2 == 1);
+            Assert.That(result.Item1, Is.Null);
+            Assert.That(result.Item2.Status, Is.False);
+            Assert.That(result.Item2.Messages["Error"], Has.Length.EqualTo(1));
+            Assert.That(result.Item2.Messages["Error"][0], Is.Not.Empty);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task HttpFailureReturnsTheExistingErrorShape(int scenario)
+        {
+            _handler.Status = HttpStatusCode.BadRequest;
+            var result = await ReadTrack(scenario == 1);
+            Assert.That(result.Item1, Is.Null);
+            Assert.That(result.Item2.Status, Is.False);
+            Assert.That(result.Item2.Messages["Error"][0], Does.Contain("400"));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void StandaloneSerializationKeepsItsExistingFieldNames(int serializer)
+        {
+            var point = new VehicleTrackItem
+            {
+                VehicleId = "fixture-vehicle", MemberId = 123, Latitude = 1.25,
+                Longitude = 2.5, Altitude = 30, Speed = 40, Timestamp = 4102444800L
+            };
+            var json = serializer == 0 ? R4MeUtils.SerializeObjectToJson(point) :
+                serializer == 1 ? R4MeUtils.SerializeObjectToJson(point, false) : JsonConvert.SerializeObject(point);
+            var actual = JObject.Parse(json);
+            var expected = JObject.Parse(serializer == 0 ? LegacyResponse : MappedResponse)["data"][0];
+            Assert.That(JToken.DeepEquals(actual, expected), Is.True, json);
+        }
+
+        [Test]
+        public void PublicSerializationMetadataRemainsUnchanged()
+        {
+            Assert.That(typeof(VehicleTrackItem).GetCustomAttribute<DataContractAttribute>(false), Is.Null);
+            var expected = new Dictionary<string, string>
+            {
+                { "VehicleId", "vehicle_id" }, { "MemberId", "member_id" },
+                { "Latitude", "lat" }, { "Longitude", "lng" }, { "Altitude", "altitude" },
+                { "Speed", "speed" }, { "Timestamp", "timestamp" }
+            };
+            foreach (var member in expected)
+            {
+                var attribute = typeof(VehicleTrackItem).GetProperty(member.Key).GetCustomAttribute<DataMemberAttribute>();
+                Assert.That(attribute.Name, Is.EqualTo(member.Value));
+                Assert.That(attribute.EmitDefaultValue, Is.False);
+            }
+            Assert.That(typeof(VehicleTrackItem).GetProperty("Timestamp").PropertyType, Is.EqualTo(typeof(long?)));
+        }
+
+        private Task<Tuple<VehicleTrackResponse, ResultResponse>> ReadTrack(bool asynchronous)
+        {
+            var manager = new VehicleManagerV5("unused");
+            var parameters = new VehicleParameters { VehicleId = "fixture-vehicle", Start = "2026-01-01", End = "2026-01-02" };
+            if (asynchronous) return manager.GetVehicleTrackAsync(parameters);
+            var response = manager.GetVehicleTrack(parameters, out var error);
+            return Task.FromResult(Tuple.Create(response, error));
         }
 
         [Test]
@@ -137,6 +253,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         private sealed class CaptureHandler : HttpMessageHandler
         {
+            public string Body { get; set; } = MappedResponse;
             public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
             public int RequestCount { get; private set; }
             public HttpMethod Method { get; private set; }
@@ -149,7 +266,7 @@ namespace Route4MeSDKUnitTest.Tests
                 Uri = request.RequestUri;
                 return Task.FromResult(new HttpResponseMessage(Status)
                 {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"data\":[{\"vehicle_id\":\"fixture-vehicle\",\"lat\":1.25,\"lng\":2.5,\"timestamp\":123}]}")))
+                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(Body)))
                 });
             }
         }
