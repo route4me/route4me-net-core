@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/zero-coordinates.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Address.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ZeroCoordinateSerializationTests.cs'
 
 permissions:
@@ -27,6 +28,6 @@ jobs:
 
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/zero-coordinates.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
-          if ($tests.Count -ne 38 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
-            throw 'Expected all 38 offline coordinate cases to run and pass.'
+          if ($tests.Count -ne 40 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'Expected all 40 offline coordinate cases to run and pass.'
           }
