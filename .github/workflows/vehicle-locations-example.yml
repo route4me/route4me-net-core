@@ -5,6 +5,9 @@ on:
     paths:
       - '.github/workflows/vehicle-locations-example.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleLocationReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehiclePointResponseReader.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleLocationResponse.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Vehicles/VehicleTracking/VehicleLocationsExample.cs'
@@ -54,7 +57,16 @@ jobs:
             'InvalidArgumentsDoNotSendARequest(5)',
             'MissingApiKeyDoesNotSendARequest'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all twenty vehicle locations example cases.' }
+          $expected += 0..7 | ForEach-Object { "SdkOverloadsReadBothFormats($_)" }
+          $expected += 0..3 | ForEach-Object { "LegacyValuesKeepNullAndZeroPrecedence($_)" }
+          $expected += 'FacadeArrayOverloadsReadMappedFields(False)', 'FacadeArrayOverloadsReadMappedFields(True)'
+          $expected += 0..9 | ForEach-Object { "EmptyAndNullResponsesKeepTheirShape($_)" }
+          $expected += 0..11 | ForEach-Object { "InvalidResponsesKeepTheErrorConvention($_)" }
+          $expected += 0..3 | ForEach-Object { "EnvelopeCasingAndUnknownFieldsMatchTheOriginalReader($_)" }
+          $expected += 0..1 | ForEach-Object { "InheritedStateMatchesTheOriginalReader($_)" }
+          $expected += 0..2 | ForEach-Object { "StandaloneSerializationKeepsItsExistingFieldNames($_)" }
+          $expected += 'PublicSerializationMetadataRemainsUnchanged'
+          if ($expected.Count -ne 66 -or $tests.Count -ne $expected.Count) { throw 'Expected all 66 vehicle location example and reader cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

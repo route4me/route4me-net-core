@@ -777,13 +777,13 @@ namespace Route4MeSDKLibrary.Managers
         public VehicleLocationResponse GetVehicleLocations(VehicleParameters vehParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<VehicleLocationResponse>(
+            var result = GetJsonObjectFromAPI<VehicleLocationReadResponse>(
                 vehParams,
                 R4MEInfrastructureSettingsV5.VehicleLocation,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            return result?.ToResponse();
         }
 
         /// <summary>
@@ -801,13 +801,13 @@ namespace Route4MeSDKLibrary.Managers
                 parameters.ParametersCollection.Add("ids[]", vehicleId);
             }
 
-            var result = GetJsonObjectFromAPI<VehicleLocationResponse>(
+            var result = GetJsonObjectFromAPI<VehicleLocationReadResponse>(
                 parameters,
                 R4MEInfrastructureSettingsV5.VehicleLocation,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            return result?.ToResponse();
         }
 
         /// <summary>
@@ -826,13 +826,13 @@ namespace Route4MeSDKLibrary.Managers
                 parameters.ParametersCollection.Add("ids[]", vehicleId);
             }
 
-            return GetJsonObjectFromAPIAsync<VehicleLocationResponse>(
+            return ReadVehicleLocationResponseAsync(GetJsonObjectFromAPIAsync<VehicleLocationReadResponse>(
                 parameters,
                 R4MEInfrastructureSettingsV5.VehicleLocation,
                 HttpMethodType.Get,
                 null,
                 false,
-                false);
+                false));
         }
 
         /// <summary>
@@ -842,10 +842,24 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>Data with vehicles</returns>
         public Task<Tuple<VehicleLocationResponse, ResultResponse>> GetVehicleLocationsAsync(VehicleParameters vehParams)
         {
-            return GetJsonObjectFromAPIAsync<VehicleLocationResponse>(
+            return ReadVehicleLocationResponseAsync(GetJsonObjectFromAPIAsync<VehicleLocationReadResponse>(
                 vehParams,
                 R4MEInfrastructureSettingsV5.VehicleLocation,
-                HttpMethodType.Get);
+                HttpMethodType.Get));
+        }
+
+        private static async Task<Tuple<VehicleLocationResponse, ResultResponse, string>> ReadVehicleLocationResponseAsync(
+            Task<Tuple<VehicleLocationReadResponse, ResultResponse, string>> request)
+        {
+            var result = await request.ConfigureAwait(false);
+            return Tuple.Create(result.Item1?.ToResponse(), result.Item2, result.Item3);
+        }
+
+        private static async Task<Tuple<VehicleLocationResponse, ResultResponse>> ReadVehicleLocationResponseAsync(
+            Task<Tuple<VehicleLocationReadResponse, ResultResponse>> request)
+        {
+            var result = await request.ConfigureAwait(false);
+            return Tuple.Create(result.Item1?.ToResponse(), result.Item2);
         }
 
         /// <summary>

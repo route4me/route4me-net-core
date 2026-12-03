@@ -1,21 +1,29 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
 using NUnit.Framework;
 
 using Route4MeSDK;
+using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.Examples;
+using Route4MeSDK.QueryTypes.V5;
 
 using Route4MeSDKLibrary;
+using Route4MeSDKLibrary.Managers;
 
 namespace Route4MeSDKUnitTest.Tests
 {
@@ -23,6 +31,8 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class VehicleLocationsExampleTests
     {
+        private const string MappedResponse = "{\"data\":[{\"vehicle_id\":\"fixture-vehicle\",\"lat\":1.25,\"lng\":2.5,\"activity_timestamp\":4102444800}]}";
+        private const string LegacyResponse = "{\"data\":[{\"VehicleId\":\"fixture-vehicle\",\"Latitude\":1.25,\"Longitude\":2.5,\"ActivityTimestamp\":4102444800}]}";
         private string _previousApiKey;
         private TextWriter _previousOutput;
         private TextWriter _previousError;
@@ -90,7 +100,7 @@ namespace Route4MeSDKUnitTest.Tests
             AssertReadOnlyRequest();
             var query = HttpUtility.ParseQueryString(_handler.Uri.Query);
             Assert.That(query.GetValues("ids[]"), Is.EqualTo(ids));
-            Assert.That(query.Count, Is.EqualTo(1));
+            Assert.That(Array.FindAll(query.AllKeys, key => !string.IsNullOrEmpty(key)), Is.EqualTo(new[] { "ids[]" }));
             Assert.That(_output.ToString(), Does.Contain("Received 2 vehicle locations."));
             Assert.That(_output.ToString(), Does.Contain("vehicle-one: latitude=12.5, longitude=-42.25, activity_timestamp=1700000000"));
             Assert.That(_output.ToString(), Does.Contain("vehicle-two: latitude=-1.25, longitude=2.5, activity_timestamp=1700000001"));
@@ -196,6 +206,213 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(_handler.Authorization, Is.EqualTo("Bearer unused"));
             Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query)["api_key"], Is.Null);
             Assert.That(_handler.HasContent, Is.False);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public async Task SdkOverloadsReadBothFormats(int scenario)
+        {
+            _handler.Json = scenario < 4 ? MappedResponse : LegacyResponse;
+            var result = await ReadLocations(scenario % 4);
+            Assert.That(result.Item2, Is.Null);
+            var location = result.Item1.Data[0];
+            Assert.That(location.VehicleId, Is.EqualTo("fixture-vehicle"));
+            Assert.That(location.Latitude, Is.EqualTo(1.25));
+            Assert.That(location.Longitude, Is.EqualTo(2.5));
+            Assert.That(location.ActivityTimestamp, Is.EqualTo(4102444800L));
+            AssertReadOnlyRequest();
+            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query).GetValues("ids[]"), Is.EqualTo(new[] { "fixture-vehicle" }));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public async Task LegacyValuesKeepNullAndZeroPrecedence(int overload)
+        {
+            _handler.Json = "{\"data\":[{\"VehicleId\":\"2026-01-01T00:00:00.000Z\",\"vehicle_id\":\"other\",\"Latitude\":null,\"lat\":1.25,\"Longitude\":0,\"lng\":{\"ignored\":true},\"ActivityTimestamp\":0,\"activity_timestamp\":\"ignored-invalid-number\"}]}";
+            var result = await ReadLocations(overload);
+            Assert.That(result.Item2, Is.Null);
+            var location = result.Item1.Data[0];
+            Assert.That(location.VehicleId, Is.EqualTo("2026-01-01T00:00:00.000Z"));
+            Assert.That(location.Latitude, Is.Null);
+            Assert.That(location.Longitude, Is.Zero);
+            Assert.That(location.ActivityTimestamp, Is.Zero);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task FacadeArrayOverloadsReadMappedFields(bool useAsync)
+        {
+            _handler.Json = MappedResponse;
+            var manager = new Route4MeManagerV5("unused");
+            VehicleLocationResponse response;
+            ResultResponse error;
+            if (useAsync)
+            {
+                var result = await manager.GetVehicleLocationsAsync(new[] { "fixture-vehicle" });
+                response = result.Item1;
+                error = result.Item2;
+                Assert.That(result.Item3, Is.Null);
+            }
+            else response = manager.GetVehicleLocations(new[] { "fixture-vehicle" }, out error);
+            Assert.That(error, Is.Null);
+            Assert.That(response.Data[0].VehicleId, Is.EqualTo("fixture-vehicle"));
+            Assert.That(response.Data[0].ActivityTimestamp, Is.EqualTo(4102444800L));
+            AssertReadOnlyRequest();
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        public async Task EmptyAndNullResponsesKeepTheirShape(int scenario)
+        {
+            var payloads = new[] { "null", "{}", "{\"data\":null}", "{\"data\":[]}", "{\"data\":[null]}" };
+            _handler.Json = payloads[scenario / 2];
+            var result = await ReadLocations(scenario % 2);
+            Assert.That(result.Item2, Is.Null);
+            if (scenario < 2) Assert.That(result.Item1, Is.Null);
+            else if (scenario < 6) Assert.That(result.Item1.Data, Is.Null);
+            else if (scenario < 8) Assert.That(result.Item1.Data, Is.Empty);
+            else Assert.That(result.Item1.Data, Is.EqualTo(new VehicleLocationItem[] { null }));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
+        public async Task InvalidResponsesKeepTheErrorConvention(int scenario)
+        {
+            var payloads = new[]
+            {
+                "{", "{\"data\":{}}", "{\"data\":[{\"lat\":\"invalid-number\"}]}",
+                LegacyResponse + " {}", "{\"data\":[],\"data\":[]}", "[]"
+            };
+            _handler.Json = payloads[scenario / 2];
+            var result = await ReadLocations(scenario % 2);
+            Assert.That(result.Item1, Is.Null);
+            Assert.That(result.Item2.Status, Is.False);
+            Assert.That(result.Item2.Messages["Error"], Has.Length.EqualTo(1));
+            Assert.That(result.Item2.Messages["Error"][0], Is.Not.Empty);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public async Task EnvelopeCasingAndUnknownFieldsMatchTheOriginalReader(int scenario)
+        {
+            _handler.Json = scenario < 2
+                ? LegacyResponse.Replace("\"data\":", "\"Data\":")
+                : LegacyResponse.Replace("{\"data\":", "{\"ignored\":{\"nested\":[1,2]},\"data\":");
+            VehicleLocationResponse baseline;
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_handler.Json)))
+                baseline = stream.ReadObject<VehicleLocationResponse>();
+            var result = await ReadLocations(scenario % 2);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(R4MeUtils.SerializeObjectToJson(result.Item1), Is.EqualTo(R4MeUtils.SerializeObjectToJson(baseline)));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task InheritedStateMatchesTheOriginalReader(int overload)
+        {
+            _handler.Json = "{\"ParametersCollection\":{\"ignored\":\"value\"},\"ConvertBooleansToInteger\":true,\"data\":[{\"VehicleId\":\"fixture-vehicle\",\"ParametersCollection\":{\"ignored\":\"value\"},\"ConvertBooleansToInteger\":false}]}";
+            VehicleLocationResponse baseline;
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_handler.Json)))
+                baseline = stream.ReadObject<VehicleLocationResponse>();
+            var result = await ReadLocations(overload);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1.ParametersCollection, Is.EqualTo(baseline.ParametersCollection));
+            Assert.That(result.Item1.ConvertBooleansToInteger, Is.EqualTo(baseline.ConvertBooleansToInteger));
+            if (baseline.Data[0].ParametersCollection == null)
+                Assert.That(result.Item1.Data[0].ParametersCollection, Is.Null);
+            else
+                Assert.That(result.Item1.Data[0].ParametersCollection, Is.EquivalentTo(baseline.Data[0].ParametersCollection));
+            Assert.That(result.Item1.Data[0].ConvertBooleansToInteger, Is.EqualTo(baseline.Data[0].ConvertBooleansToInteger));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void StandaloneSerializationKeepsItsExistingFieldNames(int serializer)
+        {
+            var location = new VehicleLocationItem
+            {
+                VehicleId = "fixture-vehicle",
+                Latitude = 1.25,
+                Longitude = 2.5,
+                ActivityTimestamp = 4102444800L
+            };
+            var json = serializer == 0 ? R4MeUtils.SerializeObjectToJson(location) :
+                serializer == 1 ? R4MeUtils.SerializeObjectToJson(location, false) : JsonConvert.SerializeObject(location);
+            var expected = JObject.Parse(serializer == 0 ? LegacyResponse : MappedResponse)["data"][0];
+            Assert.That(JToken.DeepEquals(JObject.Parse(json), expected), Is.True, json);
+        }
+
+        [Test]
+        public void PublicSerializationMetadataRemainsUnchanged()
+        {
+            Assert.That(typeof(VehicleLocationItem).GetCustomAttribute<DataContractAttribute>(false), Is.Null);
+            var expected = new Dictionary<string, string>
+            {
+                { "VehicleId", "vehicle_id" }, { "Latitude", "lat" },
+                { "Longitude", "lng" }, { "ActivityTimestamp", "activity_timestamp" }
+            };
+            foreach (var member in expected)
+            {
+                var attribute = typeof(VehicleLocationItem).GetProperty(member.Key).GetCustomAttribute<DataMemberAttribute>();
+                Assert.That(attribute.Name, Is.EqualTo(member.Value));
+                Assert.That(attribute.EmitDefaultValue, Is.False);
+            }
+            Assert.That(typeof(VehicleLocationItem).GetProperty("Latitude").PropertyType, Is.EqualTo(typeof(double?)));
+            Assert.That(typeof(VehicleLocationItem).GetProperty("Longitude").PropertyType, Is.EqualTo(typeof(double?)));
+            Assert.That(typeof(VehicleLocationItem).GetProperty("ActivityTimestamp").PropertyType, Is.EqualTo(typeof(long?)));
+        }
+
+        private async Task<Tuple<VehicleLocationResponse, ResultResponse>> ReadLocations(int overload)
+        {
+            var manager = new VehicleManagerV5("unused");
+            if (overload == 0)
+            {
+                var response = manager.GetVehicleLocations(new[] { "fixture-vehicle" }, out var error);
+                return Tuple.Create(response, error);
+            }
+            if (overload == 1)
+            {
+                var result = await manager.GetVehicleLocationsAsync(new[] { "fixture-vehicle" });
+                Assert.That(result.Item3, Is.Null);
+                return Tuple.Create(result.Item1, result.Item2);
+            }
+            var parameters = new VehicleParameters();
+            parameters.ParametersCollection.Add("ids[]", "fixture-vehicle");
+            if (overload == 2)
+            {
+                var response = manager.GetVehicleLocations(parameters, out var error);
+                return Tuple.Create(response, error);
+            }
+            return await manager.GetVehicleLocationsAsync(parameters);
         }
 
         private static string[] Arguments(bool useAsync, params string[] vehicleIds)
