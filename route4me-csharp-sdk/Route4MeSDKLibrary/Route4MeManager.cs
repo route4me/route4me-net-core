@@ -13,6 +13,8 @@ using fastJSON;
 
 using Microsoft.Extensions.Logging;
 
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK.DataTypes;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -90,14 +92,16 @@ namespace Route4MeSDK
         {
             optimizationParameters?.PrepareVehicleId();
 
-            var result = GetJsonObjectFromAPI<DataObject>(optimizationParameters,
-                R4MEInfrastructureSettings.ApiHost,
-                HttpMethodType.Post,
-                false,
-                true,
-                out errorString);
-
-            return result;
+            using (var content = CreateOptimizationCoordinateContent(optimizationParameters))
+            {
+                return GetJsonObjectFromAPI<DataObject>(optimizationParameters,
+                    R4MEInfrastructureSettings.ApiHost,
+                    HttpMethodType.Post,
+                    content,
+                    false,
+                    true,
+                    out errorString);
+            }
         }
 
         /// <summary>
@@ -112,9 +116,40 @@ namespace Route4MeSDK
         {
             optimizationParameters?.PrepareVehicleId();
 
-            return GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
-                R4MEInfrastructureSettings.ApiHost,
-                HttpMethodType.Post, null, false, true);
+            return RunOptimizationWithCoordinateContentAsync(optimizationParameters);
+        }
+
+        private async Task<Tuple<DataObject, string>> RunOptimizationWithCoordinateContentAsync(
+            OptimizationParameters optimizationParameters)
+        {
+            using (var content = CreateOptimizationCoordinateContent(optimizationParameters))
+            {
+                return await GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
+                    R4MEInfrastructureSettings.ApiHost,
+                    HttpMethodType.Post, content, false, true).ConfigureAwait(false);
+            }
+        }
+
+        private static HttpContent CreateOptimizationCoordinateContent(OptimizationParameters parameters)
+        {
+            var addresses = parameters?.Addresses;
+            if (addresses == null || !addresses.Any(address => address != null && address.ShouldSerializeLatitude() &&
+                (address.Latitude == 0 || address.Longitude == 0)))
+                return null;
+
+            // Keep the existing serialization of every other field and only restore supplied zeros.
+            var body = JObject.Parse(R4MeUtils.SerializeObjectToJson(parameters));
+            var serializedAddresses = (JArray)body["addresses"];
+            for (var index = 0; index < addresses.Length; index++)
+            {
+                var address = addresses[index];
+                if (address == null || !address.ShouldSerializeLatitude()) continue;
+                var serializedAddress = (JObject)serializedAddresses[index];
+                if (address.Latitude == 0) serializedAddress["lat"] = 0.0;
+                if (address.Longitude == 0) serializedAddress["lng"] = 0.0;
+            }
+
+            return new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
         }
 
         /// <summary>

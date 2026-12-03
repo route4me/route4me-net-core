@@ -126,9 +126,11 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
-        [TestCase(false)]
-        [TestCase(true)]
-        public async Task LegacyOptimizationStillUsesDataContractCoordinateOmission(bool useAsync)
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task LegacyOptimizationPreservesSuppliedCoordinatesAndUnrelatedFields(bool useAsync, bool includeOrigin)
         {
             var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
             var cache = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -150,12 +152,15 @@ namespace Route4MeSDKUnitTest.Tests
                     var manager = new Route4MeManager("unused-offline-key");
                     var parameters = new OptimizationParameters
                     {
+                        Parameters = new RouteParameters { RouteName = "Offline route" },
                         Addresses = new[]
                         {
-                            new Address(),
-                            new Address { Latitude = 0, Longitude = 0 },
-                            new Address { Latitude = 0, Longitude = 12.5 },
-                            new Address { Latitude = -7.25, Longitude = 0 }
+                            new Address { AddressString = "Unlocated stop", Alias = "Unchanged alias" },
+                            includeOrigin ? new Address { Latitude = 0, Longitude = 0 } : new Address(),
+                            new Address { Latitude = includeOrigin ? 0 : 1, Longitude = 12.5 },
+                            new Address { Latitude = -7.25, Longitude = includeOrigin ? 0 : 2 },
+                            JsonConvert.DeserializeObject<Address>(includeOrigin ? "{\"lat\":0,\"lng\":0}" : "{}"),
+                            null
                         }
                     };
                     DataObject response;
@@ -172,16 +177,32 @@ namespace Route4MeSDKUnitTest.Tests
                     }
 
                     Assert.That(response.OptimizationProblemId, Is.EqualTo("offline-optimization"));
+                    AssertCoordinates(Serialize(response.Addresses[0], "Default"), 0, 0);
                     Assert.That(handler.RequestCount, Is.EqualTo(1));
                     Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
                     Assert.That(handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.ApiHost));
                     Assert.That(handler.MediaType, Is.EqualTo("application/json"));
-                    var addresses = (JArray)JObject.Parse(handler.Body)["addresses"];
-                    Assert.That(addresses.Count, Is.EqualTo(4));
+                    var body = JObject.Parse(handler.Body);
+                    Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Offline route"));
+                    var addresses = (JArray)body["addresses"];
+                    Assert.That(addresses.Count, Is.EqualTo(6));
                     AssertOmitted((JObject)addresses[0]);
-                    AssertOmitted((JObject)addresses[1]);
-                    AssertDataContractCoordinates((JObject)addresses[2], 0, 12.5);
-                    AssertDataContractCoordinates((JObject)addresses[3], -7.25, 0);
+                    Assert.That((string)addresses[0]["address"], Is.EqualTo("Unlocated stop"));
+                    Assert.That((string)addresses[0]["alias"], Is.EqualTo("Unchanged alias"));
+                    if (includeOrigin)
+                    {
+                        AssertCoordinates((JObject)addresses[1], 0, 0);
+                        AssertCoordinates((JObject)addresses[4], 0, 0);
+                    }
+                    else
+                    {
+                        AssertOmitted((JObject)addresses[1]);
+                        AssertOmitted((JObject)addresses[4]);
+                    }
+
+                    AssertCoordinates((JObject)addresses[2], includeOrigin ? 0 : 1, 12.5);
+                    AssertCoordinates((JObject)addresses[3], -7.25, includeOrigin ? 0 : 2);
+                    Assert.That(addresses[5].Type, Is.EqualTo(JTokenType.Null));
                 }
                 finally
                 {
@@ -259,7 +280,7 @@ namespace Route4MeSDKUnitTest.Tests
                 MediaType = request.Content.Headers.ContentType?.MediaType;
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"optimization_problem_id\":\"offline-optimization\"}")))
+                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"optimization_problem_id\":\"offline-optimization\",\"addresses\":[{\"lat\":0,\"lng\":0}]}")))
                 };
             }
         }
