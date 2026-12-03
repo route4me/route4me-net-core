@@ -862,13 +862,15 @@ namespace Route4MeSDKLibrary.Managers
                 End = vehicleParameters.End
             };
 
-            var result = GetJsonObjectFromAPI<VehicleTrackResponse>(
+            var result = GetJsonObjectFromAPI<VehicleTrackReadResponse>(
                 newParams,
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleParameters.VehicleId + "/" + "track",
                 HttpMethodType.Get,
+                false,
+                false,
                 out resultResponse);
 
-            return result;
+            return result?.ToResponse();
         }
 
         /// <summary>
@@ -884,10 +886,20 @@ namespace Route4MeSDKLibrary.Managers
                 End = vehicleParameters.End
             };
 
-            return GetJsonObjectFromAPIAsync<VehicleTrackResponse>(
+            return ReadVehicleTrackResponseAsync(GetJsonObjectFromAPIAsync<VehicleTrackReadResponse>(
                 newParams,
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleParameters.VehicleId + "/" + "track",
-                HttpMethodType.Get);
+                HttpMethodType.Get,
+                null,
+                false,
+                false));
+        }
+
+        private static async Task<Tuple<VehicleTrackResponse, ResultResponse>> ReadVehicleTrackResponseAsync(
+            Task<Tuple<VehicleTrackReadResponse, ResultResponse, string>> request)
+        {
+            var result = await request.ConfigureAwait(false);
+            return Tuple.Create(result.Item1?.ToResponse(), result.Item2);
         }
 
         /// <summary>
