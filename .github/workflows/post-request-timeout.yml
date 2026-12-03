@@ -32,14 +32,16 @@ jobs:
           MANAGER: ${{ matrix.manager }}
         run: |
           $fixture = 'Route4MeSDKUnitTest.Tests.PostRequestTimeoutTests'
-          $short = "$($env:MANAGER)PostHonorsShortTimeout"
-          $long = "$($env:MANAGER)PostCanExceedFiveMinutes"
-          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter "FullyQualifiedName=$fixture.$short|FullyQualifiedName=$fixture.$long" --logger "trx;LogFileName=post-timeout.trx" --results-directory TestResults
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          $buildOptions = @()
+          foreach ($case in @("$($env:MANAGER)PostHonorsShortTimeout", "$($env:MANAGER)PostCanExceedFiveMinutes")) {
+            dotnet test $project --configuration Release @buildOptions --filter "FullyQualifiedName=$fixture.$case" --logger "trx;LogFileName=$case.trx" --results-directory TestResults
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          [xml]$result = Get-Content -Raw -LiteralPath TestResults/post-timeout.trx
-          $tests = @($result.TestRun.Results.UnitTestResult)
-          $expected = @($short, $long)
-          if ($tests.Count -ne 2 -or (Compare-Object $expected @($tests.testName)) -or @($tests | Where-Object outcome -ne 'Passed').Count) {
-            throw "Expected both $env:MANAGER POST timeout tests to pass."
+            [xml]$result = Get-Content -Raw -LiteralPath "TestResults/$case.trx"
+            $tests = @($result.TestRun.Results.UnitTestResult)
+            if ($tests.Count -ne 1 -or $tests[0].testName -ne $case -or $tests[0].outcome -ne 'Passed') {
+              throw "Expected $case to run and pass."
+            }
+            $buildOptions = @('--no-build', '--no-restore')
           }
