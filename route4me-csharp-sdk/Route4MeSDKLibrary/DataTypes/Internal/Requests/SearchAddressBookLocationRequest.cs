@@ -18,6 +18,10 @@ namespace Route4MeSDKLibrary.DataTypes.Internal.Requests
         [HttpQueryMemberAttribute(Name = "query", EmitDefaultValue = false)]
         public string Query { get; set; }
 
+        /// <value>The contact display selection: all, routed, or unrouted</value>
+        [HttpQueryMemberAttribute(Name = "display", EmitDefaultValue = false)]
+        public string Display { get; set; }
+
         /// <value>The comma-delimited list of the fields</value>
         [HttpQueryMemberAttribute(Name = "fields", EmitDefaultValue = false)]
         public string Fields { get; set; }
