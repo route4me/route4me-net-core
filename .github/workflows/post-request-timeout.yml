@@ -1,0 +1,39 @@
+name: Offline POST timeout regression
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/post-request-timeout.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientExtensions.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/PostRequestTimeoutTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  post-timeout:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory POST cancellation test
+        run: >
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj
+          --configuration Release
+          --filter "FullyQualifiedName=Route4MeSDKUnitTest.Tests.PostRequestTimeoutTests.SynchronousPostCancelsAnOutstandingRequest"
+          --logger "trx;LogFileName=post-timeout.trx"
+          --results-directory TestResults
+      - name: Verify the selected test ran and passed
+        shell: pwsh
+        run: |
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/post-timeout.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 1 -or $tests[0].testName -ne 'SynchronousPostCancelsAnOutstandingRequest' -or $tests[0].outcome -ne 'Passed') {
+            throw 'Expected one passing POST timeout regression.'
+          }

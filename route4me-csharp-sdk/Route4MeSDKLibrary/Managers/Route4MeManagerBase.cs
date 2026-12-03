@@ -5,7 +5,6 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
@@ -525,9 +524,7 @@ namespace Route4MeSDKLibrary.Managers
                                         }
                                         else
                                         {
-                                            var cts = new CancellationTokenSource();
-                                            cts.CancelAfter(1000 * 60 * 5); // 3 seconds
-                                            task = httpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content, cts.Token);
+                                            task = httpClientHolder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content);
                                         }
 
                                         task.Wait();
