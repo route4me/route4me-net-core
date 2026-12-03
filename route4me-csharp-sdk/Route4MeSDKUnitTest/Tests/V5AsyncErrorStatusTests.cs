@@ -180,6 +180,21 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(response.Item3, Is.Null);
         }
 
+        [TestCase("stream", null)]
+        [TestCase("connection", JobId)]
+        [TestCase("string", JobId)]
+        [TestCase("bytes", JobId)]
+        public async Task AcceptedJobWithUnreadableBodyPreservesExistingJobId(string kind, string expectedJobId)
+        {
+            using var content = Content(kind, "invalid JSON");
+            _handler.Response = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = content };
+            _handler.Response.Headers.Location = new Uri("https://jobs.invalid/jobs/" + JobId);
+            var response = await new VehicleManagerV5("fixture").RestoreVehiclesAsync(new[] { "fixture-id" });
+            Assert.That(response.Item1, Is.Null);
+            Assert.That(response.Item2.Status, Is.False);
+            Assert.That(response.Item3, Is.EqualTo(expectedJobId));
+        }
+
         private static HttpContent Content(string kind, string body)
         {
             var bytes = Encoding.UTF8.GetBytes(body);
