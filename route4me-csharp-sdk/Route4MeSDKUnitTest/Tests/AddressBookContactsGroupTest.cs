@@ -162,7 +162,7 @@ namespace Route4MeSDKUnitTest.Tests
             // Run the query
             var updatableProperties = new List<string>
             {
-                "AddressId", "AddressCustomData"
+                "AddressCustomData"
             };
 
             var updatedContact = route4Me.UpdateAddressBookContact(
@@ -170,6 +170,7 @@ namespace Route4MeSDKUnitTest.Tests
                 updatableProperties,
                 out var errorString);
 
+            Assert.That(updatedContact.AddressId, Is.EqualTo(_contact1.AddressId));
             Assert.IsNotNull(
                 updatedContact.AddressCustomData,
                 "AddCustomDataToContactTest failed. " + errorString);
