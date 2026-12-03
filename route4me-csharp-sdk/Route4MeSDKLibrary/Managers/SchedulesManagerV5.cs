@@ -1,7 +1,12 @@
 ﻿using System;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
+
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
@@ -165,10 +170,17 @@ namespace Route4MeSDKLibrary.Managers
         public ScheduleList UpdateSchedule(string scheduleUid, Schedule schedule, out ResultResponse resultResponse)
         {
             var url = R4MEInfrastructureSettingsV5.Schedules + $"/{scheduleUid}";
-            schedule.ScheduleUid = null;
+            var body = JObject.FromObject(schedule, JsonSerializer.Create(new JsonSerializerSettings
+            {
+                NullValueHandling = NullValueHandling.Ignore,
+                ContractResolver = new DataContractResolver()
+            }));
+            body.Remove("schedule_uid");
+            var content = new StringContent(body.ToString(Formatting.None));
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             var response = GetJsonObjectFromAPI<ScheduleList>(schedule,
                 url,
-                HttpMethodType.Put, null, false, true,
+                HttpMethodType.Put, content, false, true,
                 out resultResponse, serializeBodyWithNewtonJson: true);
 
             return response;
