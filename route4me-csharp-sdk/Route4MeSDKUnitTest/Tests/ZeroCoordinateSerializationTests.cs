@@ -1,0 +1,267 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Runtime.Serialization.Json;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+using NUnit.Framework;
+
+using Route4MeSDK;
+using Route4MeSDK.DataTypes;
+using Route4MeSDK.QueryTypes;
+
+using Route4MeSDKLibrary;
+
+namespace Route4MeSDKUnitTest.Tests
+{
+    [TestFixture]
+    [NonParallelizable]
+    public class ZeroCoordinateSerializationTests
+    {
+        private static readonly string[] NewtonsoftSerializers =
+        {
+            "Default", "IgnoreDefaults", "SdkIgnoreNulls", "SdkIncludeNulls", "SdkMandatoryFields"
+        };
+
+        [TestCaseSource(nameof(NewtonsoftSerializers))]
+        public void UnsetCoordinatesAreOmitted(string serializer)
+        {
+            var address = new Address { AddressString = "Unlocated stop" };
+
+            AssertOmitted(Serialize(address, serializer));
+            Assert.That(address.ShouldSerializeLatitude(), Is.False);
+            Assert.That(address.ShouldSerializeLongitude(), Is.False);
+        }
+
+        [TestCaseSource(nameof(NewtonsoftSerializers))]
+        public void ExplicitOriginIsIncluded(string serializer)
+        {
+            foreach (var address in new[]
+            {
+                new Address { Latitude = 0, Longitude = 0 },
+                new Address { Latitude = 0 },
+                new Address { Longitude = 0 }
+            })
+            {
+                AssertCoordinates(Serialize(address, serializer), 0, 0);
+                Assert.That(address.ShouldSerializeLatitude(), Is.True);
+                Assert.That(address.ShouldSerializeLongitude(), Is.True);
+            }
+        }
+
+        [TestCaseSource(nameof(NewtonsoftSerializers))]
+        public void MixedCoordinatePairsAreIncluded(string serializer)
+        {
+            AssertCoordinates(Serialize(new Address { Latitude = 0, Longitude = 12.5 }, serializer), 0, 12.5);
+            AssertCoordinates(Serialize(new Address { Latitude = -7.25, Longitude = 0 }, serializer), -7.25, 0);
+            AssertCoordinates(Serialize(new Address { Latitude = -7.25, Longitude = 12.5 }, serializer), -7.25, 12.5);
+        }
+
+        [TestCaseSource(nameof(NewtonsoftSerializers))]
+        public void CoordinatesResetToOriginRemainIncluded(string serializer)
+        {
+            var address = new Address { Latitude = 1, Longitude = 2 };
+            address.Latitude = 0;
+            address.Longitude = 0;
+
+            AssertCoordinates(Serialize(address, serializer), 0, 0);
+        }
+
+        [TestCaseSource(nameof(NewtonsoftSerializers))]
+        public void NewtonsoftOriginRoundTripRetainsCoordinates(string serializer)
+        {
+            var address = JsonConvert.DeserializeObject<Address>("{\"lat\":0,\"lng\":0}");
+            var roundTrip = JsonConvert.DeserializeObject<Address>(Serialize(address, serializer).ToString());
+
+            AssertCoordinates(Serialize(roundTrip, serializer), 0, 0);
+        }
+
+        [TestCaseSource(nameof(NewtonsoftSerializers))]
+        public void NewtonsoftMissingCoordinateRoundTripRetainsOmission(string serializer)
+        {
+            var address = JsonConvert.DeserializeObject<Address>("{\"address\":\"Unlocated stop\"}");
+            var roundTrip = JsonConvert.DeserializeObject<Address>(Serialize(address, serializer).ToString());
+
+            AssertOmitted(Serialize(roundTrip, serializer));
+            Assert.That(roundTrip.AddressString, Is.EqualTo("Unlocated stop"));
+        }
+
+        // DataContractJsonSerializer does not honor ShouldSerialize or JsonProperty.
+        // These cases document the unresolved DataMember omission in issue #167.
+        [TestCase(false, 0, 0)]
+        [TestCase(true, 0, 0)]
+        [TestCase(true, 0, 12.5)]
+        [TestCase(true, -7.25, 0)]
+        [TestCase(true, -7.25, 12.5)]
+        public void DataContractPathStillOmitsEachZeroCoordinate(bool assign, double latitude, double longitude)
+        {
+            var address = new Address();
+            if (assign)
+            {
+                address.Latitude = latitude;
+                address.Longitude = longitude;
+            }
+
+            AssertDataContractCoordinates(JObject.Parse(R4MeUtils.SerializeObjectToJson(address)), latitude, longitude);
+        }
+
+        [Test]
+        public void DataContractRoundTripStillLosesExplicitOrigin()
+        {
+            var original = new Address { Latitude = 0, Longitude = 0 };
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(R4MeUtils.SerializeObjectToJson(original))))
+            {
+                var roundTrip = (Address)new DataContractJsonSerializer(typeof(Address)).ReadObject(stream);
+                Assert.That(roundTrip.ShouldSerializeLatitude(), Is.False);
+                Assert.That(roundTrip.ShouldSerializeLongitude(), Is.False);
+                AssertOmitted(Serialize(roundTrip, "Default"));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LegacyOptimizationStillUsesDataContractCoordinateOmission(bool useAsync)
+        {
+            var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
+            var cache = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var cacheLock = holderType.GetField("SyncRoot", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var origin = new Uri(R4MEInfrastructureSettings.ApiHost).GetLeftPart(UriPartial.Authority);
+            var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
+            object previousClient;
+            using (var handler = new CaptureHandler())
+            {
+                lock (cacheLock)
+                {
+                    previousClient = cache[origin];
+                    cache.Remove(origin);
+                    Route4MeConfig.HttpMessageHandlerFactory = () => handler;
+                }
+
+                try
+                {
+                    var manager = new Route4MeManager("unused-offline-key");
+                    var parameters = new OptimizationParameters
+                    {
+                        Addresses = new[]
+                        {
+                            new Address(),
+                            new Address { Latitude = 0, Longitude = 0 },
+                            new Address { Latitude = 0, Longitude = 12.5 },
+                            new Address { Latitude = -7.25, Longitude = 0 }
+                        }
+                    };
+                    DataObject response;
+                    if (useAsync)
+                    {
+                        var result = await manager.RunOptimizationAsync(parameters);
+                        Assert.That(result.Item2, Is.Empty);
+                        response = result.Item1;
+                    }
+                    else
+                    {
+                        response = manager.RunOptimization(parameters, out var error);
+                        Assert.That(error, Is.Empty);
+                    }
+
+                    Assert.That(response.OptimizationProblemId, Is.EqualTo("offline-optimization"));
+                    Assert.That(handler.RequestCount, Is.EqualTo(1));
+                    Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
+                    Assert.That(handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.ApiHost));
+                    Assert.That(handler.MediaType, Is.EqualTo("application/json"));
+                    var addresses = (JArray)JObject.Parse(handler.Body)["addresses"];
+                    Assert.That(addresses.Count, Is.EqualTo(4));
+                    AssertOmitted((JObject)addresses[0]);
+                    AssertOmitted((JObject)addresses[1]);
+                    AssertDataContractCoordinates((JObject)addresses[2], 0, 12.5);
+                    AssertDataContractCoordinates((JObject)addresses[3], -7.25, 0);
+                }
+                finally
+                {
+                    lock (cacheLock)
+                    {
+                        var testClient = cache[origin];
+                        cache.Remove(origin);
+                        if (previousClient != null) cache.Add(origin, previousClient);
+                        Route4MeConfig.HttpMessageHandlerFactory = previousFactory;
+                        if (testClient != null)
+                            ((HttpClient)testClient.GetType().GetProperty("HttpClient").GetValue(testClient)).Dispose();
+                    }
+                }
+            }
+        }
+
+        private static JObject Serialize(Address address, string serializer)
+        {
+            switch (serializer)
+            {
+                case "Default":
+                    return JObject.Parse(JsonConvert.SerializeObject(address));
+                case "IgnoreDefaults":
+                    return JObject.Parse(JsonConvert.SerializeObject(address, new JsonSerializerSettings
+                    {
+                        DefaultValueHandling = DefaultValueHandling.Ignore
+                    }));
+                case "SdkIgnoreNulls":
+                    return JObject.Parse(R4MeUtils.SerializeObjectToJson(address, true));
+                case "SdkIncludeNulls":
+                    return JObject.Parse(R4MeUtils.SerializeObjectToJson(address, false));
+                case "SdkMandatoryFields":
+                    return JObject.Parse(R4MeUtils.SerializeObjectToJson(address, new string[0]));
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(serializer));
+            }
+        }
+
+        private static void AssertOmitted(JObject json)
+        {
+            Assert.That(json.Property("lat"), Is.Null);
+            Assert.That(json.Property("lng"), Is.Null);
+        }
+
+        private static void AssertCoordinates(JObject json, double latitude, double longitude)
+        {
+            Assert.That(json.Property("lat"), Is.Not.Null);
+            Assert.That(json.Property("lng"), Is.Not.Null);
+            Assert.That((double)json["lat"], Is.EqualTo(latitude));
+            Assert.That((double)json["lng"], Is.EqualTo(longitude));
+        }
+
+        private static void AssertDataContractCoordinates(JObject json, double latitude, double longitude)
+        {
+            if (latitude == 0) Assert.That(json.Property("lat"), Is.Null);
+            else Assert.That((double)json["lat"], Is.EqualTo(latitude));
+            if (longitude == 0) Assert.That(json.Property("lng"), Is.Null);
+            else Assert.That((double)json["lng"], Is.EqualTo(longitude));
+        }
+
+        private sealed class CaptureHandler : HttpMessageHandler
+        {
+            public int RequestCount { get; private set; }
+            public Uri Uri { get; private set; }
+            public HttpMethod Method { get; private set; }
+            public string Body { get; private set; }
+            public string MediaType { get; private set; }
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                RequestCount++;
+                Uri = request.RequestUri;
+                Method = request.Method;
+                Body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                MediaType = request.Content.Headers.ContentType?.MediaType;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"optimization_problem_id\":\"offline-optimization\"}")))
+                };
+            }
+        }
+    }
+}
