@@ -1,0 +1,56 @@
+name: Offline route status example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/route-status-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteStatus/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/RouteStatus/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RouteStatusExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  route-status-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke route status examples in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~RouteStatusExampleTests --logger 'trx;LogFileName=route-status-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/route-status-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'RollbackStream', 'RollbackConnection', 'UpdateStream', 'UpdateConnection', 'PlannedStream', 'PlannedConnection',
+            'UpdatePlannedWithZeroValues', 'UpdateStartedWithZeroValues', 'UpdatePausedWithZeroValues', 'UpdateCompletedWithZeroValues',
+            'RawDotsRemainOneRouteId', 'RawSpacesRemainOneRouteId', 'RawUnicodeRemainsOneRouteId',
+            'RawSlashRemainsOneRouteId', 'RawQueryAndFragmentRemainOneRouteId', 'RawPercentEscapeIsNotDecoded',
+            'PlannedPreservesRawIdsInJson',
+            'RollbackRejectsHttpFailureStream', 'UpdateRejectsHttpFailureStream', 'PlannedRejectsHttpFailureStream',
+            'RollbackRejectsHttpFailureConnection', 'UpdateRejectsHttpFailureConnection', 'PlannedRejectsHttpFailureConnection',
+            'PlannedRejectsNullEntries', 'HelpNeedsNoKeyAndSendsNoRequest',
+            'RollbackMissingKeySendsNoRequest', 'UpdateMissingKeySendsNoRequest', 'PlannedMissingKeySendsNoRequest'
+          )
+          $expected += 0..11 | ForEach-Object { "UnusableResponsesFail($_)" }
+          $expected += 0..9 | ForEach-Object { "InvalidArgumentsSendNoRequest($_)" }
+          $expected += 0..8 | ForEach-Object { "InvalidUpdateValuesSendNoRequest($_)" }
+          if ($tests.Count -ne 59 -or $expected.Count -ne 59) { throw 'Expected all fifty-nine route status cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
