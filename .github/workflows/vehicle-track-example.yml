@@ -1,0 +1,49 @@
+name: Offline vehicle track example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vehicle-track-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Vehicles/VehicleTracking/VehicleTrackExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/VehicleTrackExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  vehicle-track-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the vehicle track example in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~VehicleTrackExampleTests --logger 'trx;LogFileName=vehicle-track-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/vehicle-track-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'ExplicitCommandReadsOnlyTheVehicleTrack',
+            'HelpDoesNotSendARequest',
+            'InvalidArgumentsDoNotSendARequest(0)',
+            'InvalidArgumentsDoNotSendARequest(1)',
+            'InvalidArgumentsDoNotSendARequest(2)',
+            'InvalidArgumentsDoNotSendARequest(3)',
+            'MissingApiKeyDoesNotSendARequest',
+            'FailedRequestReturnsNonzeroWithoutPrintingCredentials'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all eight vehicle track example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }

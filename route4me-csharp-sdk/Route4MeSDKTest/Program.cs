@@ -9,6 +9,18 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0)
+            {
+                if (args[0] == "vehicle-track")
+                    Environment.ExitCode = VehicleTrackExample.Run(args);
+                else
+                {
+                    Console.Error.WriteLine("Unknown command. Use vehicle-track --help.");
+                    Environment.ExitCode = 2;
+                }
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
