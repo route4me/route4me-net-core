@@ -22,7 +22,7 @@ namespace Route4MeSDK.Examples
         /// <summary>
         /// Runs the opt-in schedules command using ROUTE4ME_API_KEY.
         /// </summary>
-        /// <param name="args">Command, operation, its inputs, and optional trailing --async.</param>
+        /// <param name="args">Command, operation, its inputs, and optional trailing --async for list operations.</param>
         /// <returns>Zero on success, one on request failure, or two for invalid input or missing credentials.</returns>
         public static int Run(string[] args)
         {
@@ -68,6 +68,7 @@ namespace Route4MeSDK.Examples
             {
                 return InvalidInput();
             }
+            if (operation != "list" && (useAsync || !IsUsableId(args[2]))) return InvalidInput();
 
             string apiKey = Environment.GetEnvironmentVariable("ROUTE4ME_API_KEY");
             if (string.IsNullOrWhiteSpace(apiKey))
@@ -83,7 +84,7 @@ namespace Route4MeSDK.Examples
             // The SDK appends this argument to the path. Keep the supplied ID in one path segment.
             string id = Uri.EscapeDataString(args[2]);
             if (operation == "delete-items")
-                return await DeleteItems(manager, id, useAsync).ConfigureAwait(false);
+                return DeleteItems(manager, id);
 
             try
             {
@@ -92,7 +93,13 @@ namespace Route4MeSDK.Examples
                     DateParseHandling = DateParseHandling.None,
                     MissingMemberHandling = MissingMemberHandling.Error
                 };
-                var payload = JsonConvert.DeserializeObject<JObject>(File.ReadAllText(args[3]), settings);
+                JObject payload;
+                using (var input = File.OpenText(args[3]))
+                using (var reader = new JsonTextReader(input) { DateParseHandling = DateParseHandling.None })
+                {
+                    payload = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
+                    if (reader.Read()) return InvalidPayload();
+                }
                 if (payload == null || !payload.HasValues) return InvalidPayload();
                 var serializer = JsonSerializer.Create(settings);
                 if (operation == "update")
@@ -100,42 +107,44 @@ namespace Route4MeSDK.Examples
                     var schedule = payload.ToObject<Schedule>(serializer);
                     // The ID belongs in the path. A fresh body also avoids consuming a fetched object.
                     if (schedule.ScheduleUid != null || payload.Property("schedule_uid") != null) return InvalidPayload();
-                    return await UpdateSchedule(manager, id, schedule, useAsync).ConfigureAwait(false);
+                    if (!MatchesWirePayload(payload, schedule)) return InvalidPayload();
+                    return UpdateSchedule(manager, id, schedule);
                 }
 
                 var routeSchedule = payload.ToObject<RouteSchedule>(serializer);
                 if (routeSchedule.RouteId != null && routeSchedule.RouteId != args[2]) return InvalidPayload();
-                return await UpdateRoute(manager, id, routeSchedule, useAsync).ConfigureAwait(false);
+                if (!MatchesWirePayload(payload, routeSchedule)) return InvalidPayload();
+                return UpdateRoute(manager, id, routeSchedule);
             }
-            catch (JsonException)
-            {
-                return InvalidPayload();
-            }
-            catch (IOException)
-            {
-                return InvalidPayload();
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception error) when (error is IOException || error is UnauthorizedAccessException ||
+                                          error is JsonException || error is ArgumentException || error is NotSupportedException)
             {
                 return InvalidPayload();
             }
         }
 
-        private static async Task<int> UpdateSchedule(SchedulesManagerV5 manager, string id, Schedule payload, bool useAsync)
+        private static bool IsUsableId(string id)
         {
-            ScheduleList response;
-            ResultResponse error;
-            if (useAsync)
+            if (id.StartsWith("--", StringComparison.Ordinal)) return false;
+            foreach (var segment in id.Split('/', '\\'))
             {
-                var result = await manager.UpdateScheduleAsync(id, payload).ConfigureAwait(false);
-                response = result.Item1;
-                error = result.Item2;
+                if (segment == "." || segment == "..") return false;
             }
-            else
-            {
-                response = manager.UpdateSchedule(id, payload, out error);
-            }
-            if (response?.Data == null || error?.Status == false) return RequestFailed();
+            return true;
+        }
+
+        private static bool MatchesWirePayload(JObject payload, object request)
+        {
+            // Use the same serializer overload as the manager's update path. Reject dropped or coerced values.
+            var wire = JsonConvert.DeserializeObject<JObject>(R4MeUtils.SerializeObjectToJson(request, (string[])null),
+                new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+            return JToken.DeepEquals(payload, wire);
+        }
+
+        private static int UpdateSchedule(SchedulesManagerV5 manager, string id, Schedule payload)
+        {
+            var response = manager.UpdateSchedule(id, payload, out var error);
+            if (response?.Data == null || error != null) return RequestFailed();
             Console.WriteLine($"Received {response.Data.Length} schedules.");
             foreach (var schedule in response.Data)
             {
@@ -144,39 +153,17 @@ namespace Route4MeSDK.Examples
             return 0;
         }
 
-        private static async Task<int> UpdateRoute(SchedulesManagerV5 manager, string id, RouteSchedule payload, bool useAsync)
+        private static int UpdateRoute(SchedulesManagerV5 manager, string id, RouteSchedule payload)
         {
-            RouteScheduleList response;
-            ResultResponse error;
-            if (useAsync)
-            {
-                var result = await manager.UpdateRouteScheduleAsync(id, payload).ConfigureAwait(false);
-                response = result.Item1;
-                error = result.Item2;
-            }
-            else
-            {
-                response = manager.UpdateRouteSchedule(id, payload, out error);
-            }
+            var response = manager.UpdateRouteSchedule(id, payload, out var error);
             return PrintRoutes(response, error);
         }
 
-        private static async Task<int> DeleteItems(SchedulesManagerV5 manager, string id, bool useAsync)
+        private static int DeleteItems(SchedulesManagerV5 manager, string id)
         {
-            StatusResponse response;
-            ResultResponse error;
-            if (useAsync)
-            {
-                var result = await manager.DeleteRouteScheduleItemsAsync(id).ConfigureAwait(false);
-                response = result.Item1;
-                error = result.Item2;
-            }
-            else
-            {
-                response = manager.DeleteRouteScheduleItems(id, out error);
-            }
-            if (response?.Status != true || error?.Status == false) return RequestFailed();
-            Console.WriteLine("Route schedule items deleted.");
+            var response = manager.DeleteRouteScheduleItems(id, out var error);
+            if (response?.Status != true || error != null) return RequestFailed();
+            Console.WriteLine("The API acknowledged the route schedule item deletion request.");
             return 0;
         }
 
@@ -215,7 +202,7 @@ namespace Route4MeSDK.Examples
 
         private static int PrintRoutes(RouteScheduleList response, ResultResponse error)
         {
-            if (response?.Data == null || error?.Status == false) return RequestFailed();
+            if (response?.Data == null || error != null) return RequestFailed();
             Console.WriteLine($"Received {response.Data.Length} route schedules.");
             foreach (var route in response.Data)
             {
@@ -233,7 +220,7 @@ namespace Route4MeSDK.Examples
 
         private static int InvalidPayload()
         {
-            Console.Error.WriteLine("Provide a readable, nonempty JSON object using the SDK request fields. Omit schedule_uid for update; any route_id must match the command ID.");
+            Console.Error.WriteLine("Provide a readable, nonempty JSON object whose fields and values the SDK preserves. Omit schedule_uid for update; any route_id must match the command ID.");
             return 2;
         }
 
@@ -246,9 +233,9 @@ namespace Route4MeSDK.Examples
         private static void PrintUsage()
         {
             Console.Error.WriteLine("Usage: schedules list [<page> <per-page>] [--async]");
-            Console.Error.WriteLine("       schedules update <schedule-uid> <payload.json> [--async]");
-            Console.Error.WriteLine("       schedules update-route <route-id> <payload.json> [--async]");
-            Console.Error.WriteLine("       schedules delete-items <route-id> [--async]");
+            Console.Error.WriteLine("       schedules update <schedule-uid> <payload.json>");
+            Console.Error.WriteLine("       schedules update-route <route-id> <payload.json>");
+            Console.Error.WriteLine("       schedules delete-items <route-id>");
             Console.Error.WriteLine("Update commands modify existing data; delete-items removes the items of the specified route schedule.");
         }
     }
