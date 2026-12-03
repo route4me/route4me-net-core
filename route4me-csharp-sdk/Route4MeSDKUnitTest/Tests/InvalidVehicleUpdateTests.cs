@@ -11,6 +11,7 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class InvalidVehicleUpdateTests
     {
+#pragma warning disable CS0618 // Regression coverage for callers of the legacy overloads.
         [TestCase(false, null)]
         [TestCase(true, null)]
         [TestCase(false, "")]
@@ -41,5 +42,6 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That(transport.RequestCount, Is.Zero);
             }
         }
+#pragma warning restore CS0618
     }
 }
