@@ -17,12 +17,20 @@ using NUnit.Framework;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
+using Route4MeSDK.QueryTypes;
 
 using Route4MeSDKLibrary;
+using Route4MeSDKLibrary.DataTypes.Internal;
 using Route4MeSDKLibrary.DataTypes.V5.PodWorkflows;
 using Route4MeSDKLibrary.Managers;
 
+using Address = Route4MeSDK.DataTypes.Address;
+using DataObject = Route4MeSDK.DataTypes.DataObject;
+using DataObjectRoute = Route4MeSDK.DataTypes.DataObjectRoute;
 using Order = Route4MeSDK.DataTypes.Order;
+using OrderCustomFieldCreateResponse = Route4MeSDK.DataTypes.OrderCustomFieldCreateResponse;
+using RouteParameters = Route4MeSDK.DataTypes.RouteParameters;
+using RouteResponse = Route4MeSDK.DataTypes.RouteResponse;
 
 namespace Route4MeSDKUnitTest.Tests
 {
@@ -189,6 +197,259 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(response.OrderId, Is.EqualTo(order.OrderId));
             Assert.That(response.Address1, Is.EqualTo(order.Address1));
             // The synchronous content type is tracked separately in issue #252.
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LegacyOptimizationPredictionSendsBodyAndReturnsTypedResponse(bool useAsync)
+        {
+            _handler.ResponseBody = "{\"time-prediction\":[{\"model\":\"optimization\",\"value\":12,\"unit\":\"seconds\"}]}";
+            var manager = new Route4MeManager(SourceKey);
+            var parameters = new OptimizationParameters
+            {
+                Parameters = new RouteParameters { RouteName = "Fixture prediction" },
+                Addresses = CreateLegacyAddresses()
+            };
+            OptimizationTimePrediction response;
+            if (useAsync)
+            {
+                var result = await manager.GetOptimizationPredictionAsync(parameters);
+                Assert.That(result.Item2, Is.Empty);
+                response = result.Item1;
+            }
+            else
+            {
+                response = manager.GetOptimizationPrediction(parameters, out var error);
+                Assert.That(error, Is.Empty);
+            }
+
+            var body = AssertLegacyJsonRequest(HttpMethod.Post, R4MEInfrastructureSettings.TimePrediction);
+            Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Fixture prediction"));
+            AssertLegacyAddressBody(body);
+            Assert.That(response, Is.Not.Null);
+            Assert.That(response.TimePrediction, Has.Count.EqualTo(1));
+            Assert.That(response.TimePrediction[0].Model, Is.EqualTo("optimization"));
+            Assert.That(response.TimePrediction[0].Value, Is.EqualTo(12));
+            Assert.That(response.TimePrediction[0].Unit, Is.EqualTo("seconds"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LegacyOptimizationUpdateSendsBodyAndReturnsTypedResponse(bool useAsync)
+        {
+            const string optimizationId = "fixture-optimization";
+            _handler.ResponseBody = "{\"optimization_problem_id\":\"fixture-optimization\",\"parameters\":{\"route_name\":\"Fixture optimization\"}}";
+            var manager = new Route4MeManager(SourceKey);
+            var parameters = new OptimizationParameters
+            {
+                OptimizationProblemID = optimizationId,
+                Parameters = new RouteParameters { RouteName = "Fixture optimization" },
+                Addresses = CreateLegacyAddresses()
+            };
+            DataObject response;
+            if (useAsync)
+            {
+                var result = await manager.UpdateOptimizationAsync(parameters);
+                Assert.That(result.Item2, Is.Empty);
+                response = result.Item1;
+            }
+            else
+            {
+                response = manager.UpdateOptimization(parameters, out var error);
+                Assert.That(error, Is.Empty);
+            }
+
+            var body = AssertLegacyJsonRequest(HttpMethod.Put, R4MEInfrastructureSettings.ApiHost);
+            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query)["optimization_problem_id"], Is.EqualTo(optimizationId));
+            Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Fixture optimization"));
+            AssertLegacyAddressBody(body);
+            Assert.That(response, Is.Not.Null);
+            Assert.That(response.OptimizationProblemId, Is.EqualTo(optimizationId));
+            Assert.That(response.Parameters.RouteName, Is.EqualTo("Fixture optimization"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LegacyManualResequenceSendsBodyAndReturnsTypedResponse(bool useAsync)
+        {
+            const string routeId = "fixture-route";
+            _handler.ResponseBody = "{\"route_id\":\"fixture-route\",\"addresses\":[{\"route_destination_id\":101,\"sequence_no\":2},{\"route_destination_id\":102,\"sequence_no\":1}]}";
+            var manager = new Route4MeManager(SourceKey);
+            var parameters = new RouteParametersQuery { RouteId = routeId, ShiftByTimeZone = false };
+            var addresses = new[]
+            {
+                new Address { RouteDestinationId = 101, SequenceNo = 2 },
+                new Address { RouteDestinationId = 102, SequenceNo = 1 }
+            };
+            DataObjectRoute response;
+            if (useAsync)
+            {
+                var result = await manager.ManuallyResequenceRouteAsync(parameters, addresses);
+                Assert.That(result.Item2, Is.Empty);
+                response = result.Item1;
+            }
+            else
+            {
+                response = manager.ManuallyResequenceRoute(parameters, addresses, out var error);
+                Assert.That(error, Is.Empty);
+            }
+
+            var body = AssertLegacyJsonRequest(HttpMethod.Put, R4MEInfrastructureSettings.RouteHost);
+            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query)["route_id"], Is.EqualTo(routeId));
+            Assert.That(body["addresses"].Count(), Is.EqualTo(2));
+            Assert.That((long)body["addresses"][0]["route_destination_id"], Is.EqualTo(101));
+            Assert.That((int)body["addresses"][0]["sequence_no"], Is.EqualTo(2));
+            Assert.That((long)body["addresses"][1]["route_destination_id"], Is.EqualTo(102));
+            Assert.That((int)body["addresses"][1]["sequence_no"], Is.EqualTo(1));
+            Assert.That(response, Is.Not.Null);
+            Assert.That(response.RouteId, Is.EqualTo(routeId));
+            Assert.That(response.Addresses.Select(address => address.RouteDestinationId), Is.EqualTo(new long?[] { 101, 102 }));
+            Assert.That(response.Addresses.Select(address => address.SequenceNo), Is.EqualTo(new int?[] { 2, 1 }));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LegacyRouteDestinationAdditionSendsBodyAndReturnsIds(bool useAsync)
+        {
+            const string routeId = "fixture-route";
+            _handler.ResponseBody = "{\"addresses\":[{\"route_destination_id\":801,\"address\":\"Fixture stop A\",\"lat\":1.25,\"lng\":2.5},{\"route_destination_id\":802,\"address\":\"Fixture stop B\",\"lat\":3.75,\"lng\":4.5}]}";
+            var manager = new Route4MeManager(SourceKey);
+            int[] response;
+            if (useAsync)
+            {
+                var result = await manager.AddRouteDestinationsAsync(routeId, CreateLegacyAddresses(), true);
+                Assert.That(result.Item2, Is.Empty);
+                response = result.Item1;
+            }
+            else
+            {
+                response = manager.AddRouteDestinations(routeId, CreateLegacyAddresses(), true, out var error);
+                Assert.That(error, Is.Empty);
+            }
+
+            var body = AssertLegacyJsonRequest(HttpMethod.Put, R4MEInfrastructureSettings.RouteHost);
+            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query)["route_id"], Is.EqualTo(routeId));
+            Assert.That((bool)body["optimal_position"], Is.True);
+            AssertLegacyAddressBody(body);
+            Assert.That(response, Is.EqualTo(new[] { 801, 802 }));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public async Task LegacyOrderAdditionSendsBodyAndReturnsTypedResponse(bool useAsync, bool includeParameters)
+        {
+            const string routeId = "fixture-route";
+            _handler.ResponseBody = "{\"route_id\":\"fixture-route\",\"parameters\":{\"route_name\":\"Fixture orders\"}}";
+            var manager = new Route4MeManager(SourceKey);
+            var query = new RouteParametersQuery { RouteId = routeId, Redirect = true };
+            var parameters = new RouteParameters { RouteName = "Fixture orders", RouteDate = 1609459200 };
+            RouteResponse response;
+            if (useAsync)
+            {
+                var result = await manager.AddOrdersToRouteAsync(query, CreateLegacyAddresses(), parameters);
+                Assert.That(result.Item2, Is.Empty);
+                response = result.Item1;
+            }
+            else
+            {
+                string error;
+                response = includeParameters
+                    ? manager.AddOrdersToRoute(query, CreateLegacyAddresses(), parameters, out error)
+                    : manager.AddOrdersToRoute(query, CreateLegacyAddresses(), out error);
+                Assert.That(error, Is.Empty);
+            }
+
+            var body = AssertLegacyJsonRequest(HttpMethod.Put, R4MEInfrastructureSettings.RouteHost);
+            var queryValues = HttpUtility.ParseQueryString(_handler.Uri.Query);
+            Assert.That(queryValues["route_id"], Is.EqualTo(routeId));
+            AssertLegacyAddressBody(body);
+            if (includeParameters)
+            {
+                Assert.That(queryValues["redirect"], Is.EqualTo("1"));
+                Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Fixture orders"));
+                Assert.That((long)body["parameters"]["route_date"], Is.EqualTo(1609459200));
+            }
+            else
+            {
+                Assert.That(body["parameters"], Is.Null);
+            }
+            Assert.That(response, Is.Not.Null);
+            Assert.That(response.RouteID, Is.EqualTo(routeId));
+            Assert.That(response.Parameters.RouteName, Is.EqualTo("Fixture orders"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task LegacyCustomFieldCreationSendsBodyAndReturnsTypedResponse(bool useAsync)
+        {
+            _handler.ResponseBody = "{\"result\":\"OK\",\"affected\":1,\"data\":{\"order_custom_field_id\":901,\"order_custom_field_name\":\"fixture_field\"}}";
+            var manager = new Route4MeManager(SourceKey);
+            var parameters = new OrderCustomFieldParameters
+            {
+                OrderCustomFieldName = "fixture_field",
+                OrderCustomFieldLabel = "Fixture field",
+                OrderCustomFieldType = "text",
+                RootOwnerMemberId = 123,
+                OrderCustomFieldTypeInfo = new Dictionary<string, object> { ["short_label"] = "Fixture" }
+            };
+            OrderCustomFieldCreateResponse response;
+            if (useAsync)
+            {
+                var result = await manager.CreateOrderCustomUserFieldAsync(parameters);
+                Assert.That(result.Item2, Is.Empty);
+                response = result.Item1;
+            }
+            else
+            {
+                response = manager.CreateOrderCustomUserField(parameters, out var error);
+                Assert.That(error, Is.Empty);
+            }
+
+            var body = AssertLegacyJsonRequest(HttpMethod.Post, R4MEInfrastructureSettings.OrderCustomField);
+            Assert.That((string)body["order_custom_field_name"], Is.EqualTo("fixture_field"));
+            Assert.That((string)body["order_custom_field_label"], Is.EqualTo("Fixture field"));
+            Assert.That((string)body["order_custom_field_type"], Is.EqualTo("text"));
+            Assert.That((int)body["root_owner_member_id"], Is.EqualTo(123));
+            Assert.That((string)body["order_custom_field_type_info"]["short_label"], Is.EqualTo("Fixture"));
+            Assert.That(response, Is.Not.Null);
+            Assert.That(response.Result, Is.EqualTo("OK"));
+            Assert.That(response.Affected, Is.EqualTo(1));
+            Assert.That(response.Data.OrderCustomFieldId, Is.EqualTo(901));
+            Assert.That(response.Data.OrderCustomFieldName, Is.EqualTo("fixture_field"));
+        }
+
+        private static Address[] CreateLegacyAddresses()
+        {
+            return new[]
+            {
+                new Address { AddressString = "Fixture stop A", Latitude = 1.25, Longitude = 2.5, OrderId = 701 },
+                new Address { AddressString = "Fixture stop B", Latitude = 3.75, Longitude = 4.5, OrderId = 702 }
+            };
+        }
+
+        private static void AssertLegacyAddressBody(JObject body)
+        {
+            Assert.That(body["addresses"].Count(), Is.EqualTo(2));
+            Assert.That((string)body["addresses"][0]["address"], Is.EqualTo("Fixture stop A"));
+            Assert.That((double)body["addresses"][0]["lat"], Is.EqualTo(1.25));
+            Assert.That((double)body["addresses"][0]["lng"], Is.EqualTo(2.5));
+            Assert.That((long)body["addresses"][0]["order_id"], Is.EqualTo(701));
+            Assert.That((string)body["addresses"][1]["address"], Is.EqualTo("Fixture stop B"));
+            Assert.That((double)body["addresses"][1]["lat"], Is.EqualTo(3.75));
+            Assert.That((double)body["addresses"][1]["lng"], Is.EqualTo(4.5));
+            Assert.That((long)body["addresses"][1]["order_id"], Is.EqualTo(702));
+        }
+
+        private JObject AssertLegacyJsonRequest(HttpMethod method, string endpoint)
+        {
+            Assert.That(_handler.RequestCount, Is.EqualTo(1));
+            Assert.That(_handler.Method, Is.EqualTo(method));
+            Assert.That(_handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(endpoint));
+            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query)["api_key"], Is.EqualTo(SourceKey));
+            Assert.That(_handler.MediaType, Is.EqualTo("application/json"));
+            Assert.That(_handler.Body, Is.Not.Null.And.Not.Empty);
+            return JObject.Parse(_handler.Body);
         }
 
         private void AssertV5Request(HttpMethod method, string path)
