@@ -28,6 +28,11 @@ namespace Route4MeSDK
         public const string ActivityFeedHost = MainHost + "/api.v4/activity_feed.php";
         public const string GetActivitiesHost = MainHost + "/api/get_activities.php";
 
+        /// <summary>
+        ///     Base URL for retrieving a Route4Me OA activity event by ID.
+        /// </summary>
+        public const string ActivityFeedEventHost = "https://oa.route4me.com/api/v1/feed/event/";
+
         public const string GetAddress = MainHost + "/api.v4/address.php";
         public const string DuplicateRoute = MainHost + "/actions/duplicate_route.php";
         public const string MoveRouteDestination = MainHost + "/actions/route/move_route_destination.php";
