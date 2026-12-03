@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -18,6 +19,7 @@ using NUnit.Framework;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
+using Route4MeSDK.QueryTypes;
 using Route4MeSDK.QueryTypes.V5;
 
 using Route4MeSDKLibrary;
@@ -104,6 +106,7 @@ namespace Route4MeSDKUnitTest.Tests
             }
 
             AssertPost(R4MEInfrastructureSettingsV5.AddressBarcodes);
+            AssertDefaultSerialization(parameters, state);
             Assert.That((string)_handler.Body["route_id"], Is.EqualTo("fixture-route"));
             Assert.That((long)_handler.Body["route_destination_id"], Is.EqualTo(123));
             var sent = (JObject)_handler.Body["barcodes"][0];
@@ -137,6 +140,7 @@ namespace Route4MeSDKUnitTest.Tests
             }
 
             AssertPost(R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert);
+            AssertDefaultSerialization(parameters, state);
             AssertNumber(_handler.Body, "max_increase_percent_allowed", state, 500);
             Assert.That((string)_handler.Body["route_ids"][0], Is.EqualTo("fixture-route"));
             Assert.That((string)_handler.Body["query"], Is.EqualTo("2026-01-02T03:04:05+03:00"));
@@ -208,9 +212,111 @@ namespace Route4MeSDKUnitTest.Tests
             }
 
             AssertPost(R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync);
+            AssertDefaultSerialization(parameters, state);
             AssertNumber(_handler.Body, "max_increase_percent_allowed", state, 500);
             Assert.That((string)_handler.Body["route_ids"][0], Is.EqualTo("fixture-route"));
             Assert.That(response.JobId, Is.EqualTo("fixture-job"));
+        }
+
+        [TestCase(false, false, 0, TestName = "BarcodeSyncNonzeroSerializationFailureKeepsResultResponse")]
+        [TestCase(false, true, 0, TestName = "BarcodeSyncZeroSerializationFailureKeepsResultResponse")]
+        [TestCase(true, false, 0, TestName = "BarcodeAsyncNonzeroSerializationFailureKeepsResultResponse")]
+        [TestCase(true, true, 0, TestName = "BarcodeAsyncZeroSerializationFailureKeepsResultResponse")]
+        [TestCase(false, false, 1, TestName = "DynamicInsertSyncNonzeroSerializationFailureKeepsResultResponse")]
+        [TestCase(false, true, 1, TestName = "DynamicInsertSyncZeroSerializationFailureKeepsResultResponse")]
+        [TestCase(true, false, 1, TestName = "DynamicInsertAsyncNonzeroSerializationFailureKeepsResultResponse")]
+        [TestCase(true, true, 1, TestName = "DynamicInsertAsyncZeroSerializationFailureKeepsResultResponse")]
+        [TestCase(false, false, 2, TestName = "DynamicDispatchSyncNonzeroSerializationFailureKeepsResultResponse")]
+        [TestCase(false, true, 2, TestName = "DynamicDispatchSyncZeroSerializationFailureKeepsResultResponse")]
+        [TestCase(true, false, 2, TestName = "DynamicDispatchAsyncNonzeroSerializationFailureKeepsResultResponse")]
+        [TestCase(true, true, 2, TestName = "DynamicDispatchAsyncZeroSerializationFailureKeepsResultResponse")]
+        public async Task SerializationFailureKeepsResultResponse(bool useAsync, bool explicitZero, int operation)
+        {
+            var endpoint = operation == 0 ? R4MEInfrastructureSettingsV5.AddressBarcodes :
+                operation == 1 ? R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert :
+                R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync;
+            GenericParameters parameters;
+            if (operation == 0)
+                parameters = new SaveAddressBarcodesParameters
+                {
+                    RouteId = "fixture-route",
+                    Barcodes = new BarcodeDataRequest[]
+                    {
+                        new ThrowingBarcode { Latitude = explicitZero ? 0 : 12.5 }
+                    }
+                };
+            else
+                parameters = new DynamicInsertRequest
+                {
+                    RouteIds = new[] { "fixture-route" },
+                    MaxIncreasePercentAllowed = explicitZero ? 0 : 500,
+                    Filters = new ThrowingFilters()
+                };
+
+            var baseline = new BaselineManager();
+            ResultResponse expected;
+            object original;
+            if (useAsync)
+            {
+                var response = await baseline.SendAsync(parameters, endpoint);
+                original = response.Item1;
+                expected = response.Item2;
+            }
+            else
+                original = baseline.GetJsonObjectFromAPI<object>(parameters, endpoint, HttpMethodType.Post, out expected);
+            Assert.That(original, Is.Null);
+            Assert.That(expected, Is.Not.Null);
+            Assert.That(expected.Status, Is.False);
+            Assert.That(expected.Messages, Does.ContainKey("Error"));
+            Assert.That(string.Join(" ", expected.Messages.SelectMany(pair => pair.Value)),
+                Does.Contain("fixture serialization failure"));
+
+            ResultResponse error;
+            object result;
+            var routes = new RouteManagerV5("unused");
+            if (operation == 0)
+            {
+                var barcodes = new AddressBarcodeManagerV5("unused");
+                if (useAsync)
+                {
+                    var response = await barcodes.SaveAddressBarcodesAsync((SaveAddressBarcodesParameters)parameters);
+                    result = response.Item1;
+                    error = response.Item2;
+                }
+                else
+                    result = barcodes.SaveAddressBarcodes((SaveAddressBarcodesParameters)parameters, out error);
+            }
+            else if (operation == 1)
+            {
+                if (useAsync)
+                {
+                    var response = await routes.DynamicInsertRouteAddressesAsync((DynamicInsertRequest)parameters);
+                    result = response.Item1;
+                    error = response.Item2;
+                    Assert.That(response.Item3, Is.Null);
+                }
+                else
+                    result = routes.DynamicInsertRouteAddresses((DynamicInsertRequest)parameters, out error);
+            }
+            else
+            {
+                if (useAsync)
+                {
+                    var response = await routes.DispatchDynamicInsertRouteAddressesAsync((DynamicInsertRequest)parameters);
+                    result = response.Item1;
+                    error = response.Item2;
+                }
+                else
+                    result = routes.DispatchDynamicInsertRouteAddresses((DynamicInsertRequest)parameters, out error);
+            }
+
+            Assert.That(result, Is.Null);
+            Assert.That(error, Is.Not.Null);
+            Assert.That(error.Status, Is.EqualTo(expected.Status));
+            Assert.That(error.Messages.Keys, Is.EquivalentTo(expected.Messages.Keys));
+            foreach (var message in expected.Messages)
+                Assert.That(error.Messages[message.Key], Is.EqualTo(message.Value), message.Key);
+            Assert.That(_handler.RequestCount, Is.Zero);
         }
 
         [Test]
@@ -302,12 +408,51 @@ namespace Route4MeSDKUnitTest.Tests
                 return (T)new DataContractJsonSerializer(typeof(T)).ReadObject(stream);
         }
 
+        private void AssertDefaultSerialization(GenericParameters parameters, int state)
+        {
+            if (state == 1) return;
+            Assert.That(_handler.RawBody, Is.EqualTo(R4MeUtils.SerializeObjectToJson(parameters)));
+            Assert.That(_handler.Charset, Is.Null);
+        }
+
         private void AssertPost(string endpoint)
         {
             Assert.That(_handler.RequestCount, Is.EqualTo(1));
             Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(_handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(endpoint));
             Assert.That(_handler.MediaType, Is.EqualTo("application/json"));
+        }
+
+        [DataContract]
+        private sealed class ThrowingBarcode : BarcodeDataRequest
+        {
+            [DataMember(Name = "fixture_failure")]
+            public string Failure
+            {
+                get => throw new InvalidOperationException("fixture serialization failure");
+                set { }
+            }
+        }
+
+        [DataContract]
+        private sealed class ThrowingFilters : RouteFilterParametersFilters
+        {
+            [DataMember(Name = "fixture_failure")]
+            public string Failure
+            {
+                get => throw new InvalidOperationException("fixture serialization failure");
+                set { }
+            }
+        }
+
+        private sealed class BaselineManager : Route4MeManagerBase
+        {
+            public BaselineManager() : base("unused") { }
+
+            public Task<Tuple<object, ResultResponse, string>> SendAsync(GenericParameters parameters, string endpoint)
+            {
+                return GetJsonObjectFromAPIAsync<object>(parameters, endpoint, HttpMethodType.Post, null, false, false);
+            }
         }
 
         private sealed class CaptureHandler : HttpMessageHandler
@@ -317,6 +462,8 @@ namespace Route4MeSDKUnitTest.Tests
             public HttpMethod Method { get; private set; }
             public Uri Uri { get; private set; }
             public string MediaType { get; private set; }
+            public string Charset { get; private set; }
+            public string RawBody { get; private set; }
             public JObject Body { get; private set; }
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -325,7 +472,9 @@ namespace Route4MeSDKUnitTest.Tests
                 Method = request.Method;
                 Uri = request.RequestUri;
                 MediaType = request.Content.Headers.ContentType.MediaType;
-                using (var text = new StringReader(await request.Content.ReadAsStringAsync().ConfigureAwait(false)))
+                Charset = request.Content.Headers.ContentType.CharSet;
+                RawBody = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
+                using (var text = new StringReader(RawBody))
                 using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None })
                     Body = JObject.Load(reader);
                 return new HttpResponseMessage(HttpStatusCode.OK)

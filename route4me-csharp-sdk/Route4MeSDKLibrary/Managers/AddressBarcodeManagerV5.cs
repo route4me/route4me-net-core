@@ -61,12 +61,11 @@ namespace Route4MeSDKLibrary.Managers
         {
             saveAddressBarcodesParameters.PrepareForSerialization();
 
-            using (var content = ExplicitNumericRequestContent.Create(saveAddressBarcodesParameters))
-                return GetJsonObjectFromAPI<StatusResponse>(saveAddressBarcodesParameters,
-                    R4MEInfrastructureSettingsV5.AddressBarcodes,
-                    HttpMethodType.Post,
-                    content,
-                    out resultResponse);
+            return GetJsonObjectWithContentFactory<StatusResponse>(saveAddressBarcodesParameters,
+                R4MEInfrastructureSettingsV5.AddressBarcodes,
+                HttpMethodType.Post,
+                () => ExplicitNumericRequestContent.Create(saveAddressBarcodesParameters),
+                out resultResponse);
         }
 
         /// <summary>
@@ -74,18 +73,14 @@ namespace Route4MeSDKLibrary.Managers
         /// </summary>
         /// <param name="saveAddressBarcodesParameters">The contact parameters</param>
         /// <returns>Created address book contact</returns>
-        public async Task<Tuple<StatusResponse, ResultResponse>> SaveAddressBarcodesAsync(SaveAddressBarcodesParameters saveAddressBarcodesParameters)
+        public Task<Tuple<StatusResponse, ResultResponse>> SaveAddressBarcodesAsync(SaveAddressBarcodesParameters saveAddressBarcodesParameters)
         {
             saveAddressBarcodesParameters.PrepareForSerialization();
 
-            using (var content = ExplicitNumericRequestContent.Create(saveAddressBarcodesParameters))
-            {
-                var response = await GetJsonObjectFromAPIAsync<StatusResponse>(saveAddressBarcodesParameters,
-                    R4MEInfrastructureSettingsV5.AddressBarcodes,
-                    HttpMethodType.Post,
-                    content, false, false).ConfigureAwait(false);
-                return new Tuple<StatusResponse, ResultResponse>(response.Item1, response.Item2);
-            }
+            return GetJsonObjectWithContentFactoryAsync<StatusResponse>(saveAddressBarcodesParameters,
+                R4MEInfrastructureSettingsV5.AddressBarcodes,
+                HttpMethodType.Post,
+                () => ExplicitNumericRequestContent.Create(saveAddressBarcodesParameters));
         }
     }
 }
