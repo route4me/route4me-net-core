@@ -20,14 +20,23 @@ namespace Route4MeSDKLibrary.Managers
             using (var reader = new StreamReader(stream, Encoding.UTF8, true, 1024, true))
                 text = reader.ReadToEnd();
 
-            if (IsBareReview(text, useNewtonJson)) text = "{\"data\":" + text + "}";
+            bool bare = IsBareReview(text, useNewtonJson);
+            if (useNewtonJson)
+            {
+                // Preserve the stream decoder's exact boolean-literal normalization.
+                if (text == "true" || text == "false") text = "{\"status\":" + text + "}";
+                var response = bare
+                    ? new DriverReviewResponse { Data = R4MeUtils.ReadObjectNew<DriverReview>(text) }
+                    : R4MeUtils.ReadObjectNew<DriverReviewResponse>(text);
+                return response == null ? null : new DriverReviewReadResponse { Response = response };
+            }
 
-            // Reuse the endpoint's original decoder, without normalizing field values or model metadata.
+            if (bare) text = "{\"data\":" + text + "}";
+
+            // Keep the original DataContract decoder and envelope parsing behavior for write responses.
             using (var input = new MemoryStream(Encoding.UTF8.GetBytes(text)))
             {
-                var response = useNewtonJson
-                    ? input.ReadObjectNew<DriverReviewResponse>()
-                    : input.ReadObject<DriverReviewResponse>();
+                var response = input.ReadObject<DriverReviewResponse>();
                 return response == null ? null : new DriverReviewReadResponse { Response = response };
             }
         }
