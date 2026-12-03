@@ -71,6 +71,12 @@ namespace Route4MeSDK.QueryTypes.V5.Notes
         public string File { get; set; }
 
         /// <summary>
+        ///     Optional upload type for the route note.
+        /// </summary>
+        [DataMember(Name = "upload_type", EmitDefaultValue = false)]
+        public string UploadType { get; set; }
+
+        /// <summary>
         ///     Device type (enum)
         /// </summary>
         [DataMember(Name = "device_type", EmitDefaultValue = false)]
