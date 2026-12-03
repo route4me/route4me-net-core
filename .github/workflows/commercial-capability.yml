@@ -1,0 +1,33 @@
+name: Offline commercial-capability regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/commercial-capability.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/CommercialCapabilityTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/InMemorySdkTransport.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  commercial-capability:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the offline regression cases
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~Route4MeSDKUnitTest.Tests.CommercialCapabilityTests --logger 'trx;LogFileName=results.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$results = Get-Content -Raw -LiteralPath TestResults/results.trx
+          $cases = @($results.TestRun.Results.UnitTestResult)
+          if ($cases.Count -ne 8 -or @($cases | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'Expected all 8 regression cases to pass.'
+          }
