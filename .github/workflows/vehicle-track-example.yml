@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/vehicle-track-example.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleTrackReadResponse.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleTrackResponse.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
@@ -55,6 +56,8 @@ jobs:
             'InheritedStateMatchesTheOriginalReader(1)',
             'TrailingMalformedInputReturnsAnError(0)',
             'TrailingMalformedInputReturnsAnError(1)',
+            'TrailingMalformedInputReturnsAnError(2)',
+            'TrailingMalformedInputReturnsAnError(3)',
             'MalformedMappedAliasesCannotReplaceLegacyValues(0)',
             'MalformedMappedAliasesCannotReplaceLegacyValues(1)',
             'EmptyAndNullResponsesKeepTheirShape(0)',
@@ -67,6 +70,14 @@ jobs:
             'EmptyAndNullResponsesKeepTheirShape(7)',
             'EmptyAndNullResponsesKeepTheirShape(8)',
             'EmptyAndNullResponsesKeepTheirShape(9)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(0)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(1)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(2)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(3)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(4)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(5)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(6)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(7)',
             'HelpDoesNotSendARequest',
             'InvalidArgumentsDoNotSendARequest(0)',
             'InvalidArgumentsDoNotSendARequest(1)',
@@ -75,7 +86,7 @@ jobs:
             'MissingApiKeyDoesNotSendARequest',
             'FailedRequestReturnsNonzeroWithoutPrintingCredentials'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all 40 vehicle track example and response cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 50 vehicle track example and response cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
