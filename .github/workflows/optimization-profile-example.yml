@@ -1,0 +1,89 @@
+name: Offline optimization profile example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/optimization-profile-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/OptimizationProfileManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/OptimizationProfiles/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataContractResolver.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/OptimizationProfiles/OptimizationProfileExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OptimizationProfileExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  optimization-profile-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke optimization profile examples in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~OptimizationProfileExampleTests --logger 'trx;LogFileName=optimization-profile-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/optimization-profile-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'RetrievesOnlyTheSelectedProfile',
+            'RawDotsRemainOneProfileId',
+            'RawSpacesRemainOneProfileId',
+            'RawUnicodeRemainsOneProfileId',
+            'RawSlashRemainsOneProfileId',
+            'RawQueryAndFragmentRemainOneProfileId',
+            'RawPercentEscapeIsNotDecoded',
+            'UpdatePreservesCallerJson(0)',
+            'UpdatePreservesCallerJson(1)',
+            'UpdatePreservesCallerJson(2)',
+            'DeletesOnlyTheSelectedProfile',
+            'GetRejectsHttpFailureStream',
+            'UpdateRejectsHttpFailureStream',
+            'DeleteRejectsHttpFailureStream',
+            'GetRejectsHttpFailureConnection',
+            'UpdateRejectsHttpFailureConnection',
+            'DeleteRejectsHttpFailureConnection',
+            'UnusableResponsesReturnFailure(0)',
+            'UnusableResponsesReturnFailure(1)',
+            'UnusableResponsesReturnFailure(2)',
+            'UnusableResponsesReturnFailure(3)',
+            'UnusableResponsesReturnFailure(4)',
+            'UnusableResponsesReturnFailure(5)',
+            'InvalidArgumentsDoNotSendRequests(0)',
+            'InvalidArgumentsDoNotSendRequests(1)',
+            'InvalidArgumentsDoNotSendRequests(2)',
+            'InvalidArgumentsDoNotSendRequests(3)',
+            'InvalidArgumentsDoNotSendRequests(4)',
+            'InvalidArgumentsDoNotSendRequests(5)',
+            'InvalidArgumentsDoNotSendRequests(6)',
+            'InvalidArgumentsDoNotSendRequests(7)',
+            'InvalidUpdatePayloadDoesNotSendRequests(0)',
+            'InvalidUpdatePayloadDoesNotSendRequests(1)',
+            'InvalidUpdatePayloadDoesNotSendRequests(2)',
+            'InvalidUpdatePayloadDoesNotSendRequests(3)',
+            'InvalidUpdatePayloadDoesNotSendRequests(4)',
+            'InvalidUpdatePayloadDoesNotSendRequests(5)',
+            'InvalidUpdatePayloadDoesNotSendRequests(6)',
+            'InvalidUpdatePayloadDoesNotSendRequests(7)',
+            'InvalidUpdatePayloadDoesNotSendRequests(8)',
+            'InvalidUpdatePayloadDoesNotSendRequests(9)',
+            'MissingInputFileDoesNotSendRequests',
+            'HelpNeedsNoKeyAndSendsNoRequest',
+            'MissingKeySendsNoRequest'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all forty-four optimization profile cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
