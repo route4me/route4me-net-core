@@ -1,0 +1,34 @@
+name: Offline query-field-names regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/query-field-names.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Orders/OrderHistoryParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/DeleteScheduleParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteStatus/RouteStatusHistoryParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/QueryFieldNameTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  query-field-names:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the offline regression cases
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~Route4MeSDKUnitTest.Tests.QueryFieldNameTests --logger 'trx;LogFileName=results.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$results = Get-Content -Raw -LiteralPath TestResults/results.trx
+          $cases = @($results.TestRun.Results.UnitTestResult)
+          if ($cases.Count -ne 3 -or @($cases | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'Expected all 3 regression cases to pass.'
+          }

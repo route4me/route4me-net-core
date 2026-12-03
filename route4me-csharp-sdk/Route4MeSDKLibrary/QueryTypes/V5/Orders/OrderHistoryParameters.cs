@@ -19,7 +19,7 @@ namespace Route4MeSDKLibrary.QueryTypes.V5.Orders
         /// <summary>
         /// Tracking number
         /// </summary>
-        [HttpQueryMemberAttribute(Name = "tracking_number ", EmitDefaultValue = false)]
+        [HttpQueryMemberAttribute(Name = "tracking_number", EmitDefaultValue = false)]
         public string TrackingNumber { get; set; }
     }
 }
