@@ -9,15 +9,9 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
-            if (args.Length > 0)
+            if (args.Length > 0 && args[0] == "vehicle-job")
             {
-                if (args[0] == "vehicle-job")
-                    Environment.ExitCode = VehicleJobExample.Run(args);
-                else
-                {
-                    Console.Error.WriteLine("Unknown command. Use vehicle-job --help.");
-                    Environment.ExitCode = 2;
-                }
+                Environment.ExitCode = VehicleJobExample.Run(args);
                 return;
             }
 
