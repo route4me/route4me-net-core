@@ -36,14 +36,18 @@ jobs:
           $expected = @()
           foreach ($method in @('CommandsUseExactWireContractAndTypedOutput', 'HttpFailureDoesNotPrintResponseDiagnostics', 'MissingDataOrFalseStatusDoesNotReportSuccess')) {
             foreach ($operation in 0..4) {
-              $expected += "${method}($operation,False)", "${method}($operation,True)"
+              $expected += "${method}($operation,False)"
+              if ($operation -ge 3) { $expected += "${method}($operation,True)" }
             }
           }
           foreach ($operation in 3..4) { $expected += "EmptyListsAreSuccessful($operation,False)", "EmptyListsAreSuccessful($operation,True)" }
-          $expected += 0..9 | ForEach-Object { "InvalidArgumentsDoNotSendARequest($_)" }
-          $expected += 0..7 | ForEach-Object { "InvalidPayloadDoesNotSendARequest($_)" }
+          foreach ($method in @('AsyncWritesAreRejectedBeforeSending', 'ConnectionErrorsCannotReportSuccessfulWrites', 'ConnectionResponsesUseTypedDataOrHttpAcknowledgement')) {
+            $expected += 0..2 | ForEach-Object { "${method}($_)" }
+          }
+          $expected += 0..11 | ForEach-Object { "InvalidArgumentsDoNotSendARequest($_)" }
+          $expected += 0..15 | ForEach-Object { "InvalidPayloadDoesNotSendARequest($_)" }
           $expected += 'HelpDoesNotRequireCredentialsOrSendARequest', 'MissingCredentialsDoesNotSendARequest'
-          if ($expected.Count -ne 54 -or $tests.Count -ne $expected.Count) { throw 'Expected all 54 schedule example cases.' }
+          if ($expected.Count -ne 64 -or $tests.Count -ne $expected.Count) { throw 'Expected all 64 schedule example cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

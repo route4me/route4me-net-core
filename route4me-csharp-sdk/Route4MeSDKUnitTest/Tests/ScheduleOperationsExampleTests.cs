@@ -92,11 +92,8 @@ namespace Route4MeSDKUnitTest.Tests
         }
 
         [TestCase(0, false)]
-        [TestCase(0, true)]
         [TestCase(1, false)]
-        [TestCase(1, true)]
         [TestCase(2, false)]
-        [TestCase(2, true)]
         [TestCase(3, false)]
         [TestCase(3, true)]
         [TestCase(4, false)]
@@ -139,16 +136,13 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(File.ReadAllText(_scheduleFile), Is.EqualTo(ScheduleBody));
             Assert.That(File.ReadAllText(_routeFile), Is.EqualTo(RouteBody));
             Assert.That(_output.ToString(), Does.Contain(operation == 0 ? "schedule-one: Updated schedule"
-                : operation == 2 ? "Route schedule items deleted." : "route-one: schedule=schedule-one, member=42, vehicle=vehicle-one"));
+                : operation == 2 ? "The API acknowledged the route schedule item deletion request." : "route-one: schedule=schedule-one, member=42, vehicle=vehicle-one"));
             Assert.That(_output.ToString(), Does.Not.Contain("unused"));
         }
 
         [TestCase(0, false)]
-        [TestCase(0, true)]
         [TestCase(1, false)]
-        [TestCase(1, true)]
         [TestCase(2, false)]
-        [TestCase(2, true)]
         [TestCase(3, false)]
         [TestCase(3, true)]
         [TestCase(4, false)]
@@ -163,11 +157,8 @@ namespace Route4MeSDKUnitTest.Tests
         }
 
         [TestCase(0, false)]
-        [TestCase(0, true)]
         [TestCase(1, false)]
-        [TestCase(1, true)]
         [TestCase(2, false)]
-        [TestCase(2, true)]
         [TestCase(3, false)]
         [TestCase(3, true)]
         [TestCase(4, false)]
@@ -177,7 +168,7 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.Json = operation == 2 ? "{\"status\":false}" : "{}";
             Assert.That(ScheduleOperationsExample.Run(Arguments(operation, useAsync)), Is.EqualTo(1));
             Assert.That(_handler.Requests, Is.EqualTo(1));
-            Assert.That(_output.ToString(), Does.Not.Contain("Received").And.Not.Contain("deleted."));
+            Assert.That(_output.ToString(), Does.Not.Contain("Received").And.Not.Contain("acknowledged"));
         }
 
         [TestCase(3, false)]
@@ -195,6 +186,44 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
+        public void AsyncWritesAreRejectedBeforeSending(int operation)
+        {
+            Assert.That(ScheduleOperationsExample.Run(Arguments(operation, true)), Is.EqualTo(2));
+            Assert.That(_handler.Requests, Is.Zero);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void ConnectionErrorsCannotReportSuccessfulWrites(int operation)
+        {
+            _handler.ConnectionContent = true;
+            _handler.Status = HttpStatusCode.BadRequest;
+            _handler.Json = operation == 2 ? "{\"status\":true}" : RouteResponse;
+            Assert.That(ScheduleOperationsExample.Run(Arguments(operation, false)), Is.EqualTo(1));
+            Assert.That(_handler.Requests, Is.EqualTo(1));
+            Assert.That(_output.ToString(), Does.Not.Contain("Received").And.Not.Contain("acknowledged"));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void ConnectionResponsesUseTypedDataOrHttpAcknowledgement(int operation)
+        {
+            _handler.ConnectionContent = true;
+            _handler.Status = HttpStatusCode.Accepted;
+            _handler.Json = operation == 0 ? "{\"data\":[{\"schedule_uid\":\"schedule-one\",\"name\":\"Updated schedule\"}]}"
+                : operation == 2 ? "{\"status\":false}" : RouteResponse;
+            Assert.That(ScheduleOperationsExample.Run(Arguments(operation, false)), Is.Zero);
+            Assert.That(_handler.Requests, Is.EqualTo(1));
+            Assert.That(_output.ToString(), Does.Contain(operation == 0 ? "schedule-one: Updated schedule"
+                : operation == 2 ? "The API acknowledged the route schedule item deletion request."
+                : "route-one: schedule=schedule-one, member=42, vehicle=vehicle-one"));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
         [TestCase(3)]
         [TestCase(4)]
         [TestCase(5)]
@@ -202,6 +231,8 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(7)]
         [TestCase(8)]
         [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
         public void InvalidArgumentsDoNotSendARequest(int scenario)
         {
             var cases = new[]
@@ -210,7 +241,8 @@ namespace Route4MeSDKUnitTest.Tests
                 new[] { "schedules", "list", "0", "7" }, new[] { "schedules", "list", "2", "-1" },
                 new[] { "schedules", "list", "2" }, new[] { "schedules", "update", "id" },
                 new[] { "schedules", "delete-items", "--async" }, new[] { "schedules", "delete-items", "--help", "--async" },
-                new[] { "schedules", "update-route", " ", _routeFile }
+                new[] { "schedules", "update-route", " ", _routeFile },
+                new[] { "schedules", "delete-items", ".." }, new[] { "schedules", "delete-items", "--unknown" }
             };
             Assert.That(ScheduleOperationsExample.Run(cases[scenario]), Is.EqualTo(2));
             Assert.That(_handler.Requests, Is.Zero);
@@ -224,13 +256,28 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(5)]
         [TestCase(6)]
         [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
+        [TestCase(12)]
+        [TestCase(13)]
+        [TestCase(14)]
+        [TestCase(15)]
         public void InvalidPayloadDoesNotSendARequest(int scenario)
         {
-            var payloads = new[] { "{", "null", "[]", "{}", "{\"unknown\":1}", "{\"schedule_uid\":\"other\"}", "{\"route_id\":\"other\"}", "" };
-            string file = scenario == 6 ? _routeFile : _scheduleFile;
+            var payloads = new[]
+            {
+                "{", "null", "[]", "{}", "{\"unknown\":1}", "{\"schedule_uid\":\"other\"}", "{\"route_id\":\"other\"}", "",
+                "{\"name\":null}", "{\"advance_interval\":\"2\"}", "{\"name\":\"first\",\"name\":\"second\"}",
+                "{\"schedule\":[{\"start\":1,\"start\":2}]}", "{\"name\":\"first\"} {\"name\":\"second\"}", "{\"Name\":\"first\"}",
+                "{\"member_id\":\"42\"}", "{\"member_id\":null}"
+            };
+            int operation = scenario == 6 || scenario >= 14 ? 1 : 0;
+            string file = operation == 1 ? _routeFile : _scheduleFile;
             File.WriteAllText(file, payloads[scenario]);
             if (scenario == 7) File.Delete(file);
-            Assert.That(ScheduleOperationsExample.Run(Arguments(scenario == 6 ? 1 : 0, false)), Is.EqualTo(2));
+            Assert.That(ScheduleOperationsExample.Run(Arguments(operation, false)), Is.EqualTo(2));
             Assert.That(_handler.Requests, Is.Zero);
         }
 
@@ -274,6 +321,7 @@ namespace Route4MeSDKUnitTest.Tests
         private sealed class CaptureHandler : HttpMessageHandler
         {
             public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+            public bool ConnectionContent { get; set; }
             public string Json { get; set; } = RouteResponse;
             public int Requests { get; private set; }
             public HttpMethod Method { get; private set; }
@@ -290,7 +338,19 @@ namespace Route4MeSDKUnitTest.Tests
                 Authorization = request.Headers.Authorization?.ToString();
                 ContentType = request.Content?.Headers.ContentType?.MediaType;
                 Body = request.Content == null ? null : await request.Content.ReadAsStringAsync().ConfigureAwait(false);
-                return new HttpResponseMessage(Status) { Content = new StringContent(Json, Encoding.UTF8, "application/json") };
+                var bytes = Encoding.UTF8.GetBytes(Json);
+                HttpContent content = ConnectionContent
+                    ? new HttpConnectionResponseContent(bytes)
+                    : new StreamContent(new MemoryStream(bytes));
+                return new HttpResponseMessage(Status) { Content = content };
+            }
+        }
+
+        // Exercises the SDK's platform-content branch without a live connection.
+        private sealed class HttpConnectionResponseContent : ByteArrayContent
+        {
+            public HttpConnectionResponseContent(byte[] bytes) : base(bytes)
+            {
             }
         }
     }
