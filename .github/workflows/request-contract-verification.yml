@@ -30,14 +30,20 @@ jobs:
 
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/request-contracts.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
-          if ($tests.Count -ne 8 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
-            throw 'Expected all 8 in-memory request contract cases to run and pass.'
+          if ($tests.Count -ne 21 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'Expected all 21 in-memory request contract cases to run and pass.'
           }
 
           $expectedCases = @{
             VehicleLicenseLookupUsesV5AndReturnsTypedResponse = 2
             PodWorkflowSendsJsonBodyAndReturnsTypedResponse = 4
             OrderTransferAcceptsCustomContentHeader = 2
+            LegacyOptimizationPredictionSendsBodyAndReturnsTypedResponse = 2
+            LegacyOptimizationUpdateSendsBodyAndReturnsTypedResponse = 2
+            LegacyManualResequenceSendsBodyAndReturnsTypedResponse = 2
+            LegacyRouteDestinationAdditionSendsBodyAndReturnsIds = 2
+            LegacyOrderAdditionSendsBodyAndReturnsTypedResponse = 3
+            LegacyCustomFieldCreationSendsBodyAndReturnsTypedResponse = 2
           }
           foreach ($method in $expectedCases.Keys) {
             if (@($tests | Where-Object { $_.testName.StartsWith("$method(") }).Count -ne $expectedCases[$method]) {
