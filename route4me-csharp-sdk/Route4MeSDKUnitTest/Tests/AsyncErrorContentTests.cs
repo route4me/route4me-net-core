@@ -75,7 +75,8 @@ namespace Route4MeSDKUnitTest.Tests
                         SynchronizationContext.SetSynchronizationContext(previousContext);
                         invocationReturned.TrySetResult(true);
                     }
-                }) { IsBackground = true };
+                })
+                { IsBackground = true };
 
                 var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
                 var started = false;
