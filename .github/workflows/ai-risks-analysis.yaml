@@ -8,6 +8,8 @@ on:
 
 jobs:
   gemini-analysis:
+    # Offline maintenance branches must not call external providers or use live secrets.
+    if: ${{ (!startsWith(github.head_ref, 'fix/offline-') && !contains(fromJSON('[263,265,266]'), github.event.number)) }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
