@@ -9,6 +9,12 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "account-read")
+            {
+                Environment.ExitCode = AccountReadExample.Run(args);
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:

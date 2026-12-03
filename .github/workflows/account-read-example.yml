@@ -1,0 +1,50 @@
+name: Offline account read example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/account-read-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AccountProfileManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/MemberCapabilities.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AccountProfile.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/Users/AccountReadExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AccountReadExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  account-read-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke account reads in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~AccountReadExampleTests --logger 'trx;LogFileName=account-read-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/account-read-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('EmptyCapabilityCollectionsHaveZeroCounts(False)', 'EmptyCapabilityCollectionsHaveZeroCounts(True)',
+            'HelpNeedsNoKeyAndSendsNoRequest', 'MissingKeySendsNoRequest(0)', 'MissingKeySendsNoRequest(2)')
+          foreach ($method in @('ReadsOnlySelectedResourceWithoutPrivateOutput', 'MissingOptionalFieldsAreReportedWithoutInventedValues',
+            'HttpFailureDoesNotPrintPrivateResponse', 'MalformedResponseUsesGenericFailure', 'NullResponseUsesGenericFailure')) {
+            $expected += 0..3 | ForEach-Object { "$method($_)" }
+          }
+          $expected += 0..5 | ForEach-Object { "InvalidArgumentsSendNoRequests($_)" }
+          if ($tests.Count -ne 31 -or $expected.Count -ne 31) { throw 'Expected all thirty-one account read cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
