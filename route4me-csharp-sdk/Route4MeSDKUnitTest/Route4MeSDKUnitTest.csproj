@@ -246,4 +246,8 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\PodWorkflows\PodWorkflowListExample.cs" Link="Examples\PodWorkflowListExample.cs" />
+  </ItemGroup>
+
 </Project>
