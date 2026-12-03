@@ -6,6 +6,7 @@ on:
       - '.github/workflows/invalid-vehicle-update.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/InvalidVehicleUpdateTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/InMemorySdkTransport.cs'
 
 permissions:
   contents: read
