@@ -6,6 +6,7 @@ on:
       - '.github/workflows/listener-error-messages.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ListenerErrorMessageTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/InMemorySdkTransport.cs'
 
 permissions:
   contents: read
