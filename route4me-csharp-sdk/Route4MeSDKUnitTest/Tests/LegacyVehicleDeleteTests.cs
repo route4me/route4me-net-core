@@ -16,6 +16,7 @@ namespace Route4MeSDKUnitTest.Tests
     {
         private const string VehicleId = "0123456789abcdef0123456789abcdef";
 
+#pragma warning disable CS0618 // Regression coverage for callers of the legacy overloads.
         [TestCase(false, true)]
         [TestCase(true, true)]
         [TestCase(false, false)]
@@ -56,5 +57,6 @@ namespace Route4MeSDKUnitTest.Tests
                 }
             }
         }
+#pragma warning restore CS0618
     }
 }
