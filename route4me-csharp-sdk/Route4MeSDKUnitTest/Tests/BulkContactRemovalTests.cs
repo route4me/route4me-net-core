@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Concurrent;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -132,7 +134,12 @@ namespace Route4MeSDKUnitTest.Tests
                 var body = JObject.Parse(await request.Content.ReadAsStringAsync());
                 var ids = body["address_ids"].ToObject<long[]>();
                 Requests.Enqueue(ids);
-                return new HttpResponseMessage(StatusFor(ids)) { Content = new StringContent("{}") };
+                var status = StatusFor(ids);
+                var json = status == HttpStatusCode.OK ? "{\"status\":true}" : "{\"status\":false}";
+                return new HttpResponseMessage(status)
+                {
+                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                };
             }
         }
     }
