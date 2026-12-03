@@ -91,29 +91,79 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(response.Item2.Messages[messageKey], Is.EqualTo(new[] { body }));
         }
 
-        [TestCase("stream")]
-        [TestCase("connection")]
-        public async Task SuccessStillReturnsTypedLocations(string kind)
+        [TestCase("stream", false)]
+        [TestCase("stream", true)]
+        [TestCase("connection", false)]
+        [TestCase("connection", true)]
+        [TestCase("string", false)]
+        [TestCase("string", true)]
+        [TestCase("bytes", false)]
+        [TestCase("bytes", true)]
+        public async Task SuccessReturnsTypedLocations(string kind, bool asynchronous)
         {
             using var content = Content(kind, Locations);
             _handler.Response = new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
-            var response = await new LocationManagerV5("fixture").GetLocationsListAsync(new LocationCombinedRequest());
-            Assert.That(response.Item2, Is.Null);
-            Assert.That(response.Item1.Items[0].AddressId, Is.EqualTo(42));
+            var manager = new LocationManagerV5("fixture");
+            var request = new LocationCombinedRequest();
+            if (asynchronous)
+            {
+                var response = await manager.GetLocationsListAsync(request);
+                Assert.That(response.Item2, Is.Null);
+                Assert.That(response.Item1.Items[0].AddressId, Is.EqualTo(42));
+            }
+            else
+            {
+                var response = manager.GetLocationsList(request, out var error);
+                Assert.That(error, Is.Null);
+                Assert.That(response.Items[0].AddressId, Is.EqualTo(42));
+            }
+            Assert.That(_handler.Requests, Is.EqualTo(1));
         }
 
-        [Test]
-        public async Task AcceptedVehicleJobKeepsStatusAndJobId()
+        [TestCase("stream", false)]
+        [TestCase("connection", true)]
+        [TestCase("string", true)]
+        [TestCase("bytes", true)]
+        public async Task AcceptedVehicleJobKeepsStatusAndJobId(string kind, bool usesHttpStatus)
         {
-            using var content = Content("connection", "{}");
+            using var content = Content(kind, "{\"status\":false}");
             _handler.Response = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = content };
             _handler.Response.Headers.Location = new Uri("https://jobs.invalid/jobs/" + JobId);
             var response = await new VehicleManagerV5("fixture").RestoreVehiclesAsync(new[] { "fixture-id" });
             Assert.That(response.Item2, Is.Null);
-            Assert.That(response.Item1.Status, Is.True);
-            Assert.That(response.Item1.IsSuccessStatusCode, Is.True);
-            Assert.That(response.Item1.StatusCode, Is.EqualTo(202));
-            Assert.That(response.Item3, Is.EqualTo(JobId));
+            Assert.That(response.Item1.Status, Is.EqualTo(usesHttpStatus));
+            Assert.That(response.Item1.IsSuccessStatusCode, Is.EqualTo(usesHttpStatus));
+            Assert.That(response.Item1.StatusCode, Is.EqualTo(usesHttpStatus ? (int?)202 : null));
+            Assert.That(response.Item3, Is.EqualTo(usesHttpStatus ? JobId : null));
+        }
+
+        [TestCase("stream", false)]
+        [TestCase("connection", true)]
+        [TestCase("string", true)]
+        [TestCase("bytes", true)]
+        public void SynchronousVehicleJobKeepsStatus(string kind, bool usesHttpStatus)
+        {
+            using var content = Content(kind, "{\"status\":false}");
+            _handler.Response = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = content };
+            var response = new VehicleManagerV5("fixture").RestoreVehicles(new[] { "fixture-id" }, out var error);
+            Assert.That(error, Is.Null);
+            Assert.That(response.Status, Is.EqualTo(usesHttpStatus));
+            Assert.That(response.IsSuccessStatusCode, Is.EqualTo(usesHttpStatus));
+            Assert.That(response.StatusCode, Is.EqualTo(usesHttpStatus ? (int?)202 : null));
+        }
+
+        [TestCase("stream", "Response")]
+        [TestCase("connection", "ErrorMessageContent")]
+        [TestCase("string", "ErrorMessageContent")]
+        [TestCase("bytes", "ErrorMessageContent")]
+        public void SynchronousFailurePreservesBody(string kind, string messageKey)
+        {
+            using var content = Content(kind, Locations);
+            _handler.Response = new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = content };
+            var response = new LocationManagerV5("fixture").GetLocationsList(new LocationCombinedRequest(), out var error);
+            Assert.That(response, Is.Null);
+            Assert.That(error.Status, Is.False);
+            Assert.That(error.Messages[messageKey], Is.EqualTo(new[] { Locations }));
         }
 
         [Test]
@@ -143,7 +193,7 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
-        // Exercises the SDK's type-name branch for the platform's internal response content.
+        // This name exercises the platform response path in older SDK versions.
         private sealed class HttpConnectionResponseContent : ByteArrayContent
         {
             public HttpConnectionResponseContent(byte[] bytes) : base(bytes)
