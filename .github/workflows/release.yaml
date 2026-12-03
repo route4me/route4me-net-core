@@ -12,6 +12,7 @@ on:
 
 jobs:
   release:
+    if: github.event_name != 'pull_request' || (!startsWith(github.head_ref, 'fix/offline-') && !contains(fromJSON('[263,265,266]'), github.event.number))
     name: release
     runs-on: ubuntu-latest
     steps:
