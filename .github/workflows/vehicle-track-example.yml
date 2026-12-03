@@ -51,6 +51,22 @@ jobs:
             'StandaloneSerializationKeepsItsExistingFieldNames(1)',
             'StandaloneSerializationKeepsItsExistingFieldNames(2)',
             'PublicSerializationMetadataRemainsUnchanged',
+            'InheritedStateMatchesTheOriginalReader(0)',
+            'InheritedStateMatchesTheOriginalReader(1)',
+            'TrailingMalformedInputReturnsAnError(0)',
+            'TrailingMalformedInputReturnsAnError(1)',
+            'MalformedMappedAliasesCannotReplaceLegacyValues(0)',
+            'MalformedMappedAliasesCannotReplaceLegacyValues(1)',
+            'EmptyAndNullResponsesKeepTheirShape(0)',
+            'EmptyAndNullResponsesKeepTheirShape(1)',
+            'EmptyAndNullResponsesKeepTheirShape(2)',
+            'EmptyAndNullResponsesKeepTheirShape(3)',
+            'EmptyAndNullResponsesKeepTheirShape(4)',
+            'EmptyAndNullResponsesKeepTheirShape(5)',
+            'EmptyAndNullResponsesKeepTheirShape(6)',
+            'EmptyAndNullResponsesKeepTheirShape(7)',
+            'EmptyAndNullResponsesKeepTheirShape(8)',
+            'EmptyAndNullResponsesKeepTheirShape(9)',
             'HelpDoesNotSendARequest',
             'InvalidArgumentsDoNotSendARequest(0)',
             'InvalidArgumentsDoNotSendARequest(1)',
@@ -59,7 +75,7 @@ jobs:
             'MissingApiKeyDoesNotSendARequest',
             'FailedRequestReturnsNonzeroWithoutPrintingCredentials'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all 24 vehicle track example and response cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 40 vehicle track example and response cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
