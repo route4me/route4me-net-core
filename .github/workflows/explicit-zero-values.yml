@@ -9,6 +9,7 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBarcodeManagerV5.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/ExplicitNumericRequestContent.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ExplicitZeroValueTests.cs'
 
 permissions:
@@ -43,12 +44,20 @@ jobs:
             'DynamicInsertPreservesSuppliedPercentage(True,0)',
             'DynamicInsertPreservesSuppliedPercentage(True,1)',
             'DynamicInsertPreservesSuppliedPercentage(True,2)',
-            'BarcodeSerializationRetainsZeroAcrossRoundTrip(False)',
-            'BarcodeSerializationRetainsZeroAcrossRoundTrip(True)',
-            'DynamicInsertSerializationRetainsZeroAcrossRoundTrip(False)',
-            'DynamicInsertSerializationRetainsZeroAcrossRoundTrip(True)'
+            'DynamicInsertDispatchPreservesSuppliedPercentage(False,0)',
+            'DynamicInsertDispatchPreservesSuppliedPercentage(False,1)',
+            'DynamicInsertDispatchPreservesSuppliedPercentage(False,2)',
+            'DynamicInsertDispatchPreservesSuppliedPercentage(True,0)',
+            'DynamicInsertDispatchPreservesSuppliedPercentage(True,1)',
+            'DynamicInsertDispatchPreservesSuppliedPercentage(True,2)',
+            'BarcodePublicMetadataAndReflectionRemainCompatible',
+            'DynamicInsertPublicMetadataAndReflectionRemainCompatible',
+            'GenericBarcodeSerializersKeepExistingContract(False)',
+            'GenericBarcodeSerializersKeepExistingContract(True)',
+            'GenericDynamicInsertSerializersKeepExistingContract(False)',
+            'GenericDynamicInsertSerializersKeepExistingContract(True)'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all sixteen numeric value cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all twenty-four numeric value cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

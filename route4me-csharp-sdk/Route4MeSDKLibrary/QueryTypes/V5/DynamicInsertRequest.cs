@@ -49,17 +49,20 @@ namespace Route4MeSDK.QueryTypes.V5
         /// <summary>
         ///     Maximum increase percentage allowed.
         /// </summary>
-        [IgnoreDataMember]
+        [DataMember(Name = "max_increase_percent_allowed", EmitDefaultValue = false)]
         [DefaultValue(500)]
         public int MaxIncreasePercentAllowed
         {
-            get => _maxIncreasePercentAllowed.GetValueOrDefault();
-            set => _maxIncreasePercentAllowed = value;
+            get => _maxIncreasePercentAllowed;
+            set
+            {
+                _maxIncreasePercentAllowed = value;
+                HasMaxIncreasePercentAllowed = true;
+            }
         }
 
-        // Preserve the public value type while retaining whether a value was supplied.
-        [DataMember(Name = "max_increase_percent_allowed", EmitDefaultValue = false)]
-        private int? _maxIncreasePercentAllowed;
+        private int _maxIncreasePercentAllowed;
+        internal bool HasMaxIncreasePercentAllowed { get; private set; }
 
         /// <summary>
         ///     Route Ids

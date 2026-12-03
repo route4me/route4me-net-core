@@ -557,11 +557,13 @@ namespace Route4MeSDKLibrary.Managers
                                                 DynamicInsertRequest dynamicInsertRequest,
                                                 out ResultResponse resultResponse)
         {
-            return GetJsonObjectFromAPI<DynamicInsertMatchedRoute[]>(
-                dynamicInsertRequest,
-                R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert,
-                HttpMethodType.Post,
-                out resultResponse);
+            using (var content = ExplicitNumericRequestContent.Create(dynamicInsertRequest))
+                return GetJsonObjectFromAPI<DynamicInsertMatchedRoute[]>(
+                    dynamicInsertRequest,
+                    R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert,
+                    HttpMethodType.Post,
+                    content,
+                    out resultResponse);
         }
 
         /// <summary>
@@ -570,16 +572,17 @@ namespace Route4MeSDKLibrary.Managers
         /// <param name="dynamicInsertRequest">Request body parameters</param>
         /// <returns>A Tuple type object containing the matched routes 
         /// or/and failure response</returns>
-        public Task<Tuple<DynamicInsertMatchedRoute[], ResultResponse, string>> DynamicInsertRouteAddressesAsync(
+        public async Task<Tuple<DynamicInsertMatchedRoute[], ResultResponse, string>> DynamicInsertRouteAddressesAsync(
                                                 DynamicInsertRequest dynamicInsertRequest)
         {
-            return GetJsonObjectFromAPIAsync<DynamicInsertMatchedRoute[]>(
-                dynamicInsertRequest,
-                R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert,
-                HttpMethodType.Post,
-                null,
-                false,
-                false);
+            using (var content = ExplicitNumericRequestContent.Create(dynamicInsertRequest))
+                return await GetJsonObjectFromAPIAsync<DynamicInsertMatchedRoute[]>(
+                    dynamicInsertRequest,
+                    R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert,
+                    HttpMethodType.Post,
+                    content,
+                    false,
+                    false).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -593,11 +596,13 @@ namespace Route4MeSDKLibrary.Managers
                                                 DynamicInsertRequest dynamicInsertRequest,
                                                 out ResultResponse resultResponse)
         {
-            return GetJsonObjectFromAPI<DynamicInsertJob>(
-                dynamicInsertRequest,
-                R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync,
-                HttpMethodType.Post,
-                out resultResponse);
+            using (var content = ExplicitNumericRequestContent.Create(dynamicInsertRequest))
+                return GetJsonObjectFromAPI<DynamicInsertJob>(
+                    dynamicInsertRequest,
+                    R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync,
+                    HttpMethodType.Post,
+                    content,
+                    out resultResponse);
         }
 
         /// <summary>
@@ -605,13 +610,18 @@ namespace Route4MeSDKLibrary.Managers
         /// </summary>
         /// <param name="dynamicInsertRequest">Request body parameters</param>
         /// <returns>A Tuple type object containing the accepted job or/and failure response</returns>
-        public Task<Tuple<DynamicInsertJob, ResultResponse>> DispatchDynamicInsertRouteAddressesAsync(
+        public async Task<Tuple<DynamicInsertJob, ResultResponse>> DispatchDynamicInsertRouteAddressesAsync(
                                                 DynamicInsertRequest dynamicInsertRequest)
         {
-            return GetJsonObjectFromAPIAsync<DynamicInsertJob>(
-                dynamicInsertRequest,
-                R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync,
-                HttpMethodType.Post);
+            using (var content = ExplicitNumericRequestContent.Create(dynamicInsertRequest))
+            {
+                var response = await GetJsonObjectFromAPIAsync<DynamicInsertJob>(
+                    dynamicInsertRequest,
+                    R4MEInfrastructureSettingsV5.RouteAddressDynamicInsertAsync,
+                    HttpMethodType.Post,
+                    content, false, false).ConfigureAwait(false);
+                return new Tuple<DynamicInsertJob, ResultResponse>(response.Item1, response.Item2);
+            }
         }
 
         /// <summary>

@@ -10,19 +10,6 @@ namespace Route4MeSDK.DataTypes.V5
     [DataContract]
     public class BarcodeDataRequest : GenericParameters
     {
-        // Nullable storage distinguishes an omitted value from an explicitly assigned zero.
-        [DataMember(Name = "lat", EmitDefaultValue = false)]
-        private double? _latitude;
-
-        [DataMember(Name = "lan", EmitDefaultValue = false)]
-        private double? _longitude;
-
-        [DataMember(Name = "timestamp_date", EmitDefaultValue = false)]
-        private long? _timestampDate;
-
-        [DataMember(Name = "timestamp_utc", EmitDefaultValue = false)]
-        private long? _timestampUtc;
-
         /// <summary>
         ///     Barcode
         /// </summary>
@@ -38,42 +25,70 @@ namespace Route4MeSDK.DataTypes.V5
         /// <summary>
         ///     Latitude
         /// </summary>
-        [IgnoreDataMember]
+        [DataMember(Name = "lat", EmitDefaultValue = false)]
         public double Latitude
         {
-            get => _latitude.GetValueOrDefault();
-            set => _latitude = value;
+            get => _latitude;
+            set
+            {
+                _latitude = value;
+                HasLatitude = true;
+            }
         }
+
+        private double _latitude;
+        internal bool HasLatitude { get; private set; }
 
         /// <summary>
         ///     Longitude
         /// </summary>
-        [IgnoreDataMember]
+        [DataMember(Name = "lan", EmitDefaultValue = false)]
         public double Longitude
         {
-            get => _longitude.GetValueOrDefault();
-            set => _longitude = value;
+            get => _longitude;
+            set
+            {
+                _longitude = value;
+                HasLongitude = true;
+            }
         }
+
+        private double _longitude;
+        internal bool HasLongitude { get; private set; }
 
         /// <summary>
         ///     Date
         /// </summary>
-        [IgnoreDataMember]
+        [DataMember(Name = "timestamp_date", EmitDefaultValue = false)]
         public long TimestampDate
         {
-            get => _timestampDate.GetValueOrDefault();
-            set => _timestampDate = value;
+            get => _timestampDate;
+            set
+            {
+                _timestampDate = value;
+                HasTimestampDate = true;
+            }
         }
+
+        private long _timestampDate;
+        internal bool HasTimestampDate { get; private set; }
 
         /// <summary>
         ///     UTC data
         /// </summary>
-        [IgnoreDataMember]
+        [DataMember(Name = "timestamp_utc", EmitDefaultValue = false)]
         public long TimestampUtc
         {
-            get => _timestampUtc.GetValueOrDefault();
-            set => _timestampUtc = value;
+            get => _timestampUtc;
+            set
+            {
+                _timestampUtc = value;
+                HasTimestampUtc = true;
+            }
         }
+
+        private long _timestampUtc;
+        internal bool HasTimestampUtc { get; private set; }
 
         /// <summary>
         ///     Scanned at
