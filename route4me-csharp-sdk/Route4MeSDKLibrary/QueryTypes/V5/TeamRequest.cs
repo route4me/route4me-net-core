@@ -253,55 +253,22 @@ namespace Route4MeSDK.QueryTypes.V5
         /// <returns>True, if this object not valid for creating a team member</returns>
         public bool ValidateMemberCreateRequest(out string errorString)
         {
-            var isValid = true;
-            errorString = "";
+            var errors = new List<string>();
 
-            if (MemberFirstName == null)
-            {
-                errorString += "Member first name is empty";
-                isValid = false;
-            }
-
-            if (MemberLastName == null)
-            {
-                errorString += (errorString != null ? Environment.NewLine : "") + "Member last name is empty";
-                isValid = false;
-            }
+            if (MemberFirstName == null) errors.Add("Member first name is empty");
+            if (MemberLastName == null) errors.Add("Member last name is empty");
 
             if (MemberType == null)
-            {
-                errorString = (errorString != null ? Environment.NewLine : "") + "Member type is empty";
-                isValid = false;
-            }
-            else
-            {
-                if (GetMemberType(MemberType) == null)
-                {
-                    errorString = (errorString != null ? Environment.NewLine : "") + "Member type " + MemberType +
-                                  "is not valid";
-                    isValid = false;
-                }
-            }
+                errors.Add("Member type is empty");
+            else if (GetMemberType(MemberType) == null)
+                errors.Add("Member type " + MemberType + " is not valid");
 
-            if (MemberEmail == null)
-            {
-                errorString += (errorString != null ? Environment.NewLine : "") + "Member email is empty";
-                isValid = false;
-            }
+            if (MemberEmail == null) errors.Add("Member email is empty");
+            if (NewPassword == null) errors.Add("Member password is empty");
+            if (OwnerMemberId == null) errors.Add("Member owner ID is empty");
 
-            if (NewPassword == null)
-            {
-                errorString += (errorString != null ? Environment.NewLine : "") + "Member password is empty";
-                isValid = false;
-            }
-
-            if (OwnerMemberId == null)
-            {
-                errorString += (errorString != null ? Environment.NewLine : "") + "Member owner ID is empty";
-                isValid = false;
-            }
-
-            return isValid;
+            errorString = string.Join(Environment.NewLine, errors);
+            return errors.Count == 0;
         }
 
         /// <summary>
