@@ -81,14 +81,14 @@ namespace Route4MeSDKLibrary.Managers
                 return null;
             }
 
-            var result = GetJsonObjectFromAPI<DriverReviewResponse>(parameters,
+            var result = GetJsonObjectFromAPI<DriverReviewReadResponse>(parameters,
                 R4MEInfrastructureSettingsV5.DriverReview + "/" + parameters.RatingId,
                 HttpMethodType.Get,
                 false,
                 true,
                 out resultResponse);
 
-            return result;
+            return result?.Response;
         }
 
         /// <summary>
@@ -110,14 +110,14 @@ namespace Route4MeSDKLibrary.Managers
                 });
             }
 
-            var result = await GetJsonObjectFromAPIAsync<DriverReviewResponse>(parameters,
+            var result = await GetJsonObjectFromAPIAsync<DriverReviewReadResponse>(parameters,
                 R4MEInfrastructureSettingsV5.DriverReview + "/" + parameters.RatingId,
                 HttpMethodType.Get,
                 null,
                 true,
                 false).ConfigureAwait(false);
 
-            return new Tuple<DriverReviewResponse, ResultResponse>(result.Item1, result.Item2);
+            return new Tuple<DriverReviewResponse, ResultResponse>(result.Item1?.Response, result.Item2);
         }
 
         /// <summary>
@@ -128,11 +128,12 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>Driver review</returns>
         public DriverReviewResponse CreateDriverReview(DriverReview driverReview, out ResultResponse resultResponse)
         {
-            return GetJsonObjectFromAPI<DriverReviewResponse>(
+            var result = GetJsonObjectFromAPI<DriverReviewReadResponse>(
                 driverReview,
                 R4MEInfrastructureSettingsV5.DriverReview,
                 HttpMethodType.Post,
                 out resultResponse);
+            return result?.Response;
         }
 
         /// <summary>
@@ -140,12 +141,13 @@ namespace Route4MeSDKLibrary.Managers
         /// </summary>
         /// <param name="driverReview">Request payload</param>
         /// <returns>Driver review</returns>
-        public Task<Tuple<DriverReviewResponse, ResultResponse>> CreateDriverReviewAsync(DriverReview driverReview)
+        public async Task<Tuple<DriverReviewResponse, ResultResponse>> CreateDriverReviewAsync(DriverReview driverReview)
         {
-            return GetJsonObjectFromAPIAsync<DriverReviewResponse>(
+            var result = await GetJsonObjectFromAPIAsync<DriverReviewReadResponse>(
                 driverReview,
                 R4MEInfrastructureSettingsV5.DriverReview,
-                HttpMethodType.Post);
+                HttpMethodType.Post).ConfigureAwait(false);
+            return new Tuple<DriverReviewResponse, ResultResponse>(result.Item1?.Response, result.Item2);
         }
 
         /// <summary>
@@ -187,11 +189,12 @@ namespace Route4MeSDKLibrary.Managers
                 return null;
             }
 
-            return GetJsonObjectFromAPI<DriverReviewResponse>(
+            var result = GetJsonObjectFromAPI<DriverReviewReadResponse>(
                 driverReview,
                 R4MEInfrastructureSettingsV5.DriverReview + "/" + driverReview.RatingId,
                 method,
                 out resultResponse);
+            return result?.Response;
         }
 
         /// <summary>
@@ -226,12 +229,12 @@ namespace Route4MeSDKLibrary.Managers
                 });
             }
 
-            var result = await GetJsonObjectFromAPIAsync<DriverReviewResponse>(
+            var result = await GetJsonObjectFromAPIAsync<DriverReviewReadResponse>(
                 driverReview,
                 R4MEInfrastructureSettingsV5.DriverReview + "/" + driverReview.RatingId,
                 method, null, false, false).ConfigureAwait(false);
 
-            return new Tuple<DriverReviewResponse, ResultResponse>(result.Item1, result.Item2);
+            return new Tuple<DriverReviewResponse, ResultResponse>(result.Item1?.Response, result.Item2);
         }
     }
 }
