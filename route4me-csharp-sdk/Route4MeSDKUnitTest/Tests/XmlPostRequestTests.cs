@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -8,6 +9,7 @@ using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Web;
 
 using NUnit.Framework;
 
@@ -83,6 +85,84 @@ namespace Route4MeSDKUnitTest.Tests
         public Task AsyncXmlPostReportsParseFailureAndDisposesResponse()
         {
             return AssertFailedPost(true, false);
+        }
+
+        [Test]
+        public Task SyncGeocodingPostsAndPreservesQueryParameters()
+        {
+            return AssertPublicGeocodingPost(false);
+        }
+
+        [Test]
+        public Task AsyncGeocodingPostsAndPreservesQueryParameters()
+        {
+            return AssertPublicGeocodingPost(true);
+        }
+
+        private static async Task AssertPublicGeocodingPost(bool asynchronous)
+        {
+            const string addresses = "10 Main St & First Ave|20 River Rd + Suite #2";
+            const string responseBody = "<response><address>fixture</address></response>";
+            var parameters = new GeocodingParameters { Addresses = addresses, ExportFormat = "xml" };
+            var handler = new PostResponseHandler(HttpStatusCode.OK, responseBody);
+            var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
+
+            // Public geocoding uses a fixed origin. Replace its cached client only for this
+            // test so all requests use the in-memory handler, then restore the original client.
+            var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
+            var cachedClients = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic)
+                .GetValue(null);
+            var cacheLock = holderType.GetField("SyncRoot", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            object previousClient;
+            lock (cacheLock)
+            {
+                previousClient = cachedClients[R4MEInfrastructureSettings.MainHost];
+                cachedClients.Remove(R4MEInfrastructureSettings.MainHost);
+                Route4MeConfig.HttpMessageHandlerFactory = () => handler;
+            }
+
+            try
+            {
+                var manager = new Route4MeManager("unused");
+                Tuple<string, string> result;
+                if (asynchronous)
+                {
+                    result = await manager.GeocodingAsync(parameters);
+                }
+                else
+                {
+                    var response = manager.Geocoding(parameters, out var error);
+                    result = Tuple.Create(response, error);
+                }
+
+                Assert.That(handler.RequestCount, Is.EqualTo(1));
+                Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
+                Assert.That(handler.RequestUri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.Geocoder));
+                var query = HttpUtility.ParseQueryString(handler.RequestUri.Query);
+                Assert.That(query["addresses"], Is.EqualTo(addresses));
+                Assert.That(query["format"], Is.EqualTo("xml"));
+                Assert.That(parameters.Addresses, Is.EqualTo(addresses));
+                Assert.That(parameters.ExportFormat, Is.EqualTo("xml"));
+                Assert.That(handler.RequestBody, Is.EqualTo("{}"), "Geocoding parameters remain in the query string.");
+                Assert.That(result.Item1, Is.EqualTo(responseBody));
+                Assert.That(result.Item2, Is.Empty);
+                AssertDisposedResponse(handler);
+            }
+            finally
+            {
+                lock (cacheLock)
+                {
+                    var testClient = cachedClients[R4MEInfrastructureSettings.MainHost];
+                    cachedClients.Remove(R4MEInfrastructureSettings.MainHost);
+                    if (previousClient != null)
+                        cachedClients.Add(R4MEInfrastructureSettings.MainHost, previousClient);
+                    Route4MeConfig.HttpMessageHandlerFactory = previousFactory;
+                    if (testClient != null)
+                        ((HttpClient)testClient.GetType().GetProperty("HttpClient").GetValue(testClient)).Dispose();
+                }
+
+                handler.Dispose();
+            }
         }
 
         private static async Task AssertSuccessfulPost(bool asynchronous, bool supplyContent, bool isString)

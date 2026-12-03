@@ -40,9 +40,11 @@ jobs:
             'SyncXmlPostReportsHttpFailureAndDisposesResponse',
             'AsyncXmlPostReportsHttpFailureAndDisposesResponse',
             'SyncXmlPostReportsParseFailureAndDisposesResponse',
-            'AsyncXmlPostReportsParseFailureAndDisposesResponse'
+            'AsyncXmlPostReportsParseFailureAndDisposesResponse',
+            'SyncGeocodingPostsAndPreservesQueryParameters',
+            'AsyncGeocodingPostsAndPreservesQueryParameters'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all ten XML POST request tests to run.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all twelve XML POST request tests to run.' }
           foreach ($case in $expected) {
             $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
             if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
