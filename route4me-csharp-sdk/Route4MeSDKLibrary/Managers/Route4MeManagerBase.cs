@@ -10,8 +10,6 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
-using Newtonsoft.Json;
-
 using Polly.CircuitBreaker;
 
 using Route4MeSDK;
@@ -244,70 +242,17 @@ namespace Route4MeSDKLibrary.Managers
                                     })
                                     .ConfigureAwait(false);
 
-                                if (response.IsSuccessStatusCode && response.Content is StreamContent)
+                                if (response.IsSuccessStatusCode)
                                 {
-                                    var streamTask = await ((StreamContent)response.Content).ReadAsStreamAsync().ConfigureAwait(false);
-
-                                    if (isString)
-                                    {
-                                        result = streamTask.ReadString() as T;
-                                    }
-                                    else
-                                    {
-                                        result = parseWithNewtonJson
-                                            ? streamTask.ReadObjectNew<T>()
-                                            : streamTask.ReadObject<T>();
-                                    }
-                                }
-                                else if (response.IsSuccessStatusCode && response.Content
-                                         .GetType().ToString().ToLower()
-                                         .Contains("httpconnectionresponsecontent"))
-                                {
-                                    var content2 = response.Content;
-
-                                    jobId = ExtractJobId(response);
-
-                                    if (isString)
-                                    {
-                                        result = content2.ReadAsStreamAsync().Result.ReadString() as T;
-                                    }
-                                    else
-                                    {
-                                        result = parseWithNewtonJson
-                                            ? content2.ReadAsStreamAsync().Result.ReadObjectNew<T>()
-                                            : content2.ReadAsStreamAsync().Result.ReadObject<T>();
-                                    }
-
-                                    if (typeof(T) == typeof(StatusResponse))
-                                    {
-                                        if (result == null)
-                                        {
-                                            result = JsonConvert.DeserializeObject<T>("{}");
-                                        }
-                                        result.GetType().GetProperty("StatusCode")
-                                            ?.SetValue(result, (int)response.StatusCode);
-
-                                        result.GetType().GetProperty("IsSuccessStatusCode")
-                                            ?.SetValue(result, response.IsSuccessStatusCode);
-
-                                        result.GetType().GetProperty("Status")
-                                            ?.SetValue(result, response.IsSuccessStatusCode);
-                                    }
+                                    var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                                    result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
+                                    if (!(response.Content is StreamContent))
+                                        jobId = ExtractJobId(response);
                                 }
                                 else
                                 {
-                                    var messageKey = response.Content.GetType() == typeof(StreamContent)
-                                        ? "Response"
-                                        : "ErrorMessageContent";
                                     var message = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                                    resultResponse = new ResultResponse
-                                    {
-                                        Status = false,
-                                        Messages = new Dictionary<string, string[]>
-                                        {
-                                            {messageKey, new[] {message}}
-                                        }
-                                    };
+                                    resultResponse = CreateWriteError(response.Content, message);
                                 }
 
                                 break;
@@ -392,6 +337,32 @@ namespace Route4MeSDKLibrary.Managers
             }
 
             return new Tuple<T, ResultResponse, string>(result, resultResponse, jobId);
+        }
+
+        private static T ReadSuccessfulWriteResponse<T>(HttpResponseMessage response, Stream stream,
+            bool isString, bool parseWithNewtonJson) where T : class
+        {
+            if (isString) return stream.ReadString() as T;
+
+            var result = parseWithNewtonJson ? stream.ReadObjectNew<T>() : stream.ReadObject<T>();
+            // StreamContent historically returns the status fields supplied in the body.
+            if (response.Content is StreamContent || typeof(T) != typeof(StatusResponse)) return result;
+
+            var status = result as StatusResponse ?? new StatusResponse();
+            status.StatusCode = (int)response.StatusCode;
+            status.IsSuccessStatusCode = true;
+            status.Status = true;
+            return status as T;
+        }
+
+        private static ResultResponse CreateWriteError(HttpContent content, string message)
+        {
+            var key = content.GetType() == typeof(StreamContent) ? "Response" : "ErrorMessageContent";
+            return new ResultResponse
+            {
+                Status = false,
+                Messages = new Dictionary<string, string[]> { {key, new[] {message}} }
+            };
         }
 
         protected string ExtractJobId(HttpResponseMessage response)
@@ -516,113 +487,15 @@ namespace Route4MeSDKLibrary.Managers
                                     });
 
                                 // Check if successful
-                                if (response.IsSuccessStatusCode &&
-                                    response.Content is StreamContent)
+                                if (response.IsSuccessStatusCode)
                                 {
-                                    var streamTask = ((StreamContent)response.Content).ReadAsStreamAsync();
-                                    streamTask.Wait();
-
-                                    if (isString)
-                                    {
-                                        result = streamTask.Result.ReadString() as T;
-                                    }
-                                    else
-                                    {
-                                        result = parseWithNewtonJson
-                                            ? streamTask.Result.ReadObjectNew<T>()
-                                            : streamTask.Result.ReadObject<T>();
-                                    }
-                                }
-                                else if (response.IsSuccessStatusCode &&
-                                         response.Content
-                                             .GetType().ToString().ToLower()
-                                             .Contains("httpconnectionresponsecontent"))
-                                {
-                                    var streamTask2 = response.Content.ReadAsStreamAsync();
-                                    streamTask2.Wait();
-
-                                    if (streamTask2.IsCompleted)
-                                    {
-                                        var content2 = response.Content;
-
-                                        if (isString)
-                                        {
-                                            result = content2.ReadAsStreamAsync().Result.ReadString() as T;
-                                        }
-                                        else
-                                        {
-                                            result = parseWithNewtonJson
-                                                ? content2.ReadAsStreamAsync().Result.ReadObjectNew<T>()
-                                                : content2.ReadAsStreamAsync().Result.ReadObject<T>();
-                                        }
-                                    }
-
-                                    if (typeof(T) == typeof(StatusResponse))
-                                    {
-                                        if (result == null)
-                                        {
-                                            result = JsonConvert.DeserializeObject<T>("{}");
-                                        }
-                                        result.GetType().GetProperty("StatusCode")
-                                            ?.SetValue(result, (int)response.StatusCode);
-
-                                        result.GetType().GetProperty("IsSuccessStatusCode")
-                                            ?.SetValue(result, response.IsSuccessStatusCode);
-
-                                        result.GetType().GetProperty("Status")
-                                            ?.SetValue(result, response.IsSuccessStatusCode);
-                                    }
-
+                                    var stream = response.Content.ReadAsStreamAsync().Result;
+                                    result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
                                 }
                                 else
                                 {
-                                    Task<Stream> streamTask = null;
-                                    Task<string> errorMessageContent = null;
-
-                                    if (response.Content.GetType() == typeof(StreamContent))
-                                        streamTask = ((StreamContent)response.Content).ReadAsStreamAsync();
-                                    else
-                                        errorMessageContent = response.Content.ReadAsStringAsync();
-
-                                    streamTask?.Wait();
-                                    errorMessageContent?.Wait();
-
-                                    try
-                                    {
-                                        resultResponse = streamTask?.Result.ReadObject<ResultResponse>();
-                                    }
-                                    catch
-                                    {
-                                        resultResponse = default;
-                                    }
-
-
-                                    if (errorMessageContent != null)
-                                    {
-                                        resultResponse = new ResultResponse
-                                        {
-                                            Status = false,
-                                            Messages = new Dictionary<string, string[]>
-                                        {
-                                            {"ErrorMessageContent", new[] {errorMessageContent.Result}}
-                                        }
-                                        };
-                                    }
-                                    else
-                                    {
-                                        var responseStream = response.Content.ReadAsStringAsync();
-                                        responseStream.Wait();
-                                        var responseString = responseStream.Result;
-
-                                        resultResponse = new ResultResponse
-                                        {
-                                            Status = false,
-                                            Messages = new Dictionary<string, string[]>
-                                        {
-                                            {"Response", new[] {responseString}}
-                                        }
-                                        };
-                                    }
+                                    var message = response.Content.ReadAsStringAsync().Result;
+                                    resultResponse = CreateWriteError(response.Content, message);
                                 }
 
                                 break;
