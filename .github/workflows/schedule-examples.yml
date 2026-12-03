@@ -1,0 +1,51 @@
+name: Offline recurring-route schedule example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/schedule-examples.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ScheduleOperationsExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  schedule-examples:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the schedule commands in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~ScheduleOperationsExampleTests --logger 'trx;LogFileName=schedule-examples.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/schedule-examples.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @()
+          foreach ($method in @('CommandsUseExactWireContractAndTypedOutput', 'HttpFailureDoesNotPrintResponseDiagnostics', 'MissingDataOrFalseStatusDoesNotReportSuccess')) {
+            foreach ($operation in 0..4) {
+              $expected += "${method}($operation,False)", "${method}($operation,True)"
+            }
+          }
+          foreach ($operation in 3..4) { $expected += "EmptyListsAreSuccessful($operation,False)", "EmptyListsAreSuccessful($operation,True)" }
+          $expected += 0..9 | ForEach-Object { "InvalidArgumentsDoNotSendARequest($_)" }
+          $expected += 0..7 | ForEach-Object { "InvalidPayloadDoesNotSendARequest($_)" }
+          $expected += 'HelpDoesNotRequireCredentialsOrSendARequest', 'MissingCredentialsDoesNotSendARequest'
+          if ($expected.Count -ne 54 -or $tests.Count -ne $expected.Count) { throw 'Expected all 54 schedule example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
