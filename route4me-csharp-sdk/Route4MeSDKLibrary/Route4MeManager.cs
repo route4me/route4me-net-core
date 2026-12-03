@@ -2910,6 +2910,41 @@ namespace Route4MeSDK
         #region Activities
 
         /// <summary>
+        ///     Retrieves one Route4Me OA activity event without changing its visibility.
+        /// </summary>
+        /// <param name="eventId">The activity event ID.</param>
+        /// <param name="errorString">Error message text, or an empty string on success.</param>
+        /// <returns>The event and its metadata, or null if the request fails.</returns>
+        public ActivityFeedEventResponse GetActivityFeedEvent(string eventId, out string errorString)
+        {
+            if (string.IsNullOrWhiteSpace(eventId))
+            {
+                errorString = "The activity event ID must be specified.";
+                return null;
+            }
+
+            return GetJsonObjectFromAPI<ActivityFeedEventResponse>(new GenericParameters(),
+                R4MEInfrastructureSettings.ActivityFeedEventHost + Uri.EscapeDataString(eventId),
+                HttpMethodType.Get, false, true, out errorString);
+        }
+
+        /// <summary>
+        ///     Retrieves one Route4Me OA activity event asynchronously without changing its visibility.
+        /// </summary>
+        /// <param name="eventId">The activity event ID.</param>
+        /// <returns>The event and its metadata with error message text, or an empty error string on success.</returns>
+        public Task<Tuple<ActivityFeedEventResponse, string>> GetActivityFeedEventAsync(string eventId)
+        {
+            if (string.IsNullOrWhiteSpace(eventId))
+                return Task.FromResult(new Tuple<ActivityFeedEventResponse, string>(null,
+                    "The activity event ID must be specified."));
+
+            return GetJsonObjectFromAPIAsync<ActivityFeedEventResponse>(new GenericParameters(),
+                R4MEInfrastructureSettings.ActivityFeedEventHost + Uri.EscapeDataString(eventId),
+                HttpMethodType.Get, null, false, true);
+        }
+
+        /// <summary>
         ///     Returns the activity feed
         /// </summary>
         /// <param name="activityParameters"> Input parameters </param>
