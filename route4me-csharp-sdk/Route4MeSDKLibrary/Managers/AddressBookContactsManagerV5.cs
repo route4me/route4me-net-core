@@ -103,7 +103,7 @@ namespace Route4MeSDKLibrary.Managers
                 R4MEInfrastructureSettingsV5.ContactsDeleteByAreas,
                 HttpMethodType.Delete, null, true, false, null, true).ConfigureAwait(false);
 
-            return new Tuple<bool, ResultResponse>(response.Item1 == null, response.Item2);
+            return new Tuple<bool, ResultResponse>(response.Item2 == null, response.Item2);
         }
 
         /// <summary>
