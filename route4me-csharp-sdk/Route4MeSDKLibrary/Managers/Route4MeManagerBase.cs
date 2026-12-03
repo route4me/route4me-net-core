@@ -244,8 +244,7 @@ namespace Route4MeSDKLibrary.Managers
                                     })
                                     .ConfigureAwait(false);
 
-                                // Check if successful
-                                if (response.Content is StreamContent)
+                                if (response.IsSuccessStatusCode && response.Content is StreamContent)
                                 {
                                     var streamTask = await ((StreamContent)response.Content).ReadAsStreamAsync().ConfigureAwait(false);
 
@@ -260,7 +259,7 @@ namespace Route4MeSDKLibrary.Managers
                                             : streamTask.ReadObject<T>();
                                     }
                                 }
-                                else if (response.Content
+                                else if (response.IsSuccessStatusCode && response.Content
                                          .GetType().ToString().ToLower()
                                          .Contains("httpconnectionresponsecontent"))
                                 {
@@ -297,36 +296,18 @@ namespace Route4MeSDKLibrary.Managers
                                 }
                                 else
                                 {
-                                    Task<string> errorMessageContent = null;
-
-                                    if (response.Content.GetType() != typeof(StreamContent))
-                                        errorMessageContent = response.Content.ReadAsStringAsync();
-
-                                    if (errorMessageContent != null)
+                                    var messageKey = response.Content.GetType() == typeof(StreamContent)
+                                        ? "Response"
+                                        : "ErrorMessageContent";
+                                    var message = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                                    resultResponse = new ResultResponse
                                     {
-                                        resultResponse = new ResultResponse
+                                        Status = false,
+                                        Messages = new Dictionary<string, string[]>
                                         {
-                                            Status = false,
-                                            Messages = new Dictionary<string, string[]>
-                                        {
-                                            {"ErrorMessageContent", new[] {errorMessageContent.Result}}
+                                            {messageKey, new[] {message}}
                                         }
-                                        };
-                                    }
-                                    else
-                                    {
-                                        var responseStream = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                                        var responseString = responseStream;
-
-                                        resultResponse = new ResultResponse
-                                        {
-                                            Status = false,
-                                            Messages = new Dictionary<string, string[]>
-                                        {
-                                            {"Response", new[] {responseString}}
-                                        }
-                                        };
-                                    }
+                                    };
                                 }
 
                                 break;

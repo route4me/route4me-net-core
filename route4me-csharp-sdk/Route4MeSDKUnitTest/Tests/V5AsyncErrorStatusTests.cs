@@ -23,6 +23,7 @@ namespace Route4MeSDKUnitTest.Tests
     public class V5AsyncErrorStatusTests
     {
         private const string Locations = "{\"items\":[{\"address_id\":42}],\"total_items_count\":1}";
+        private const string JobId = "db359ae7-ae31-4f36-9ef2-5764fdd29f2a";
         private readonly string _origin = new Uri(R4MEInfrastructureSettingsV5.LocationsList).GetLeftPart(UriPartial.Authority);
         private Func<HttpMessageHandler> _previousFactory;
         private IDictionary _clients;
@@ -99,6 +100,34 @@ namespace Route4MeSDKUnitTest.Tests
             var response = await new LocationManagerV5("fixture").GetLocationsListAsync(new LocationCombinedRequest());
             Assert.That(response.Item2, Is.Null);
             Assert.That(response.Item1.Items[0].AddressId, Is.EqualTo(42));
+        }
+
+        [Test]
+        public async Task AcceptedVehicleJobKeepsStatusAndJobId()
+        {
+            using var content = Content("connection", "{}");
+            _handler.Response = new HttpResponseMessage(HttpStatusCode.Accepted) { Content = content };
+            _handler.Response.Headers.Location = new Uri("https://jobs.invalid/jobs/" + JobId);
+            var response = await new VehicleManagerV5("fixture").RestoreVehiclesAsync(new[] { "fixture-id" });
+            Assert.That(response.Item2, Is.Null);
+            Assert.That(response.Item1.Status, Is.True);
+            Assert.That(response.Item1.IsSuccessStatusCode, Is.True);
+            Assert.That(response.Item1.StatusCode, Is.EqualTo(202));
+            Assert.That(response.Item3, Is.EqualTo(JobId));
+        }
+
+        [Test]
+        public async Task RejectedVehicleJobReturnsOnlyTheError()
+        {
+            const string body = "{\"status\":false}";
+            using var content = Content("connection", body);
+            _handler.Response = new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = content };
+            _handler.Response.Headers.Location = new Uri("https://jobs.invalid/jobs/" + JobId);
+            var response = await new VehicleManagerV5("fixture").RestoreVehiclesAsync(new[] { "fixture-id" });
+            Assert.That(response.Item1, Is.Null);
+            Assert.That(response.Item2.Status, Is.False);
+            Assert.That(response.Item2.Messages["ErrorMessageContent"], Is.EqualTo(new[] { body }));
+            Assert.That(response.Item3, Is.Null);
         }
 
         private static HttpContent Content(string kind, string body)
