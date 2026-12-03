@@ -1,0 +1,55 @@
+name: Offline POD workflow list example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pod-workflow-list-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/PodWorkflowManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/PodWorkflows/PodWorkflowListExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/PodWorkflowListExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  pod-workflow-list-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the POD workflow list example in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~PodWorkflowListExampleTests --logger 'trx;LogFileName=pod-workflow-list-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/pod-workflow-list-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'ExplicitCommandListsOnePage(False)',
+            'ExplicitCommandListsOnePage(True)',
+            'DefaultCommandUsesFirstPage(False)',
+            'DefaultCommandUsesFirstPage(True)',
+            'HelpDoesNotRequireCredentialsOrSendARequest',
+            'InvalidArgumentsDoNotSendARequest(0)',
+            'InvalidArgumentsDoNotSendARequest(1)',
+            'InvalidArgumentsDoNotSendARequest(2)',
+            'InvalidArgumentsDoNotSendARequest(3)',
+            'MissingApiKeyDoesNotSendARequest',
+            'FailedRequestDoesNotPrintResponseDiagnostics(False)',
+            'FailedRequestDoesNotPrintResponseDiagnostics(True)',
+            'EmptyPageIsSuccessful(False)',
+            'EmptyPageIsSuccessful(True)'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all fourteen POD workflow list example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
