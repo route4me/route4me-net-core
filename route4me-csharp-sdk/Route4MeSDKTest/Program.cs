@@ -9,6 +9,19 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "locations-list")
+            {
+                if (args.Length != 1)
+                {
+                    Console.Error.WriteLine("Usage: locations-list");
+                    Environment.ExitCode = 2;
+                    return;
+                }
+
+                Environment.ExitCode = LocationListExample.Run(Environment.GetEnvironmentVariable("ROUTE4ME_API_KEY"), Console.Out, Console.Error);
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
