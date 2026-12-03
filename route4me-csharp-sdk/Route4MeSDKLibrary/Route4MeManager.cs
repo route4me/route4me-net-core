@@ -6996,13 +6996,18 @@ namespace Route4MeSDK
                         case HttpMethodType.Post:
                             if (true)
                             {
-                                var response = httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
-                                response.Wait();
-
-                                if (response.IsCompleted)
-                                    result = isString
-                                        ? response.Result.ReadString()
-                                        : response.Result.ReadObject<string>();
+                                using (var generatedContent = httpContent == null
+                                    ? new StringContent(R4MeUtils.SerializeObjectToJson(optimizationParameters))
+                                    : null)
+                                using (var response = httpClientHolder.HttpClient
+                                    .PostAsync(uri.PathAndQuery, httpContent ?? generatedContent).GetAwaiter().GetResult())
+                                {
+                                    response.EnsureSuccessStatusCode();
+                                    using (var stream = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                                    {
+                                        result = isString ? stream.ReadString() : stream.ReadObject<string>();
+                                    }
+                                }
                             }
 
                             break;
@@ -7161,10 +7166,18 @@ namespace Route4MeSDK
                         case HttpMethodType.Post:
                             if (true)
                             {
-                                var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery).ConfigureAwait(false);
-                                result = isString
-                                    ? response.ReadString() as T
-                                    : response.ReadObject<T>();
+                                using (var generatedContent = httpContent == null
+                                    ? new StringContent(R4MeUtils.SerializeObjectToJson(optimizationParameters))
+                                    : null)
+                                using (var response = await httpClientHolder.HttpClient
+                                    .PostAsync(uri.PathAndQuery, httpContent ?? generatedContent).ConfigureAwait(false))
+                                {
+                                    response.EnsureSuccessStatusCode();
+                                    using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                                    {
+                                        result = isString ? stream.ReadString() as T : stream.ReadObject<T>();
+                                    }
+                                }
                             }
 
                             break;
