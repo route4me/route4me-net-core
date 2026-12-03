@@ -142,7 +142,7 @@ namespace Route4MeSDKLibrary.Managers
             return new Tuple<T, ResultResponse>(result.Item1, result.Item2);
         }
 
-        protected async Task<Tuple<T, ResultResponse, string>> GetJsonObjectFromAPIAsync<T>(
+        protected Task<Tuple<T, ResultResponse, string>> GetJsonObjectFromAPIAsync<T>(
             GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
@@ -152,6 +152,23 @@ namespace Route4MeSDKLibrary.Managers
             string[] mandatoryFields = null,
             bool serializeBodyWithNewtonJson = false)
             where T : class
+        {
+            return GetJsonObjectFromAPIAsyncCore<T>(optimizationParameters, url, httpMethod, httpContent,
+                parseWithNewtonJson, isString, mandatoryFields, serializeBodyWithNewtonJson, false);
+        }
+
+        internal async Task<Tuple<T, ResultResponse>> GetJsonObjectWithGetBodyAsync<T>(
+            GenericParameters parameters, string url, HttpContent content) where T : class
+        {
+            var result = await GetJsonObjectFromAPIAsyncCore<T>(parameters, url, HttpMethodType.Get, content,
+                false, false, null, false, true).ConfigureAwait(false);
+            return new Tuple<T, ResultResponse>(result.Item1, result.Item2);
+        }
+
+        private async Task<Tuple<T, ResultResponse, string>> GetJsonObjectFromAPIAsyncCore<T>(
+            GenericParameters optimizationParameters, string url, HttpMethodType httpMethod, HttpContent httpContent,
+            bool parseWithNewtonJson, bool isString, string[] mandatoryFields, bool serializeBodyWithNewtonJson,
+            bool sendGetBody) where T : class
         {
             var result = default(T);
             var resultResponse = default(ResultResponse);
@@ -173,8 +190,24 @@ namespace Route4MeSDKLibrary.Managers
                             {
                                 var httpResponse = await HttpResiliencePolicy.GetAsyncPolicy()
                                     .ExecuteAsync(async () =>
-                                        await httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery)
-                                            .ConfigureAwait(false))
+                                    {
+                                        if (!sendGetBody || httpContent == null)
+                                            return await httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery).ConfigureAwait(false);
+
+                                        using (var request = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery))
+                                        {
+                                            request.Content = httpContent;
+                                            try
+                                            {
+                                                return await httpClientHolder.HttpClient.SendAsync(request).ConfigureAwait(false);
+                                            }
+                                            finally
+                                            {
+                                                // The caller owns the body, which is reused on a retry.
+                                                request.Content = null;
+                                            }
+                                        }
+                                    })
                                     .ConfigureAwait(false);
 
                                 httpResponse.EnsureSuccessStatusCode();
@@ -438,6 +471,22 @@ namespace Route4MeSDKLibrary.Managers
         )
             where T : class
         {
+            return GetJsonObjectFromAPICore<T>(optimizationParameters, url, httpMethod, httpContent,
+                isString, parseWithNewtonJson, out resultResponse, mandatoryFields, serializeBodyWithNewtonJson, false);
+        }
+
+        internal T GetJsonObjectWithGetBody<T>(GenericParameters parameters, string url, HttpContent content,
+            out ResultResponse resultResponse) where T : class
+        {
+            return GetJsonObjectFromAPICore<T>(parameters, url, HttpMethodType.Get, content,
+                false, false, out resultResponse, null, false, true);
+        }
+
+        private T GetJsonObjectFromAPICore<T>(GenericParameters optimizationParameters, string url,
+            HttpMethodType httpMethod, HttpContent httpContent, bool isString, bool parseWithNewtonJson,
+            out ResultResponse resultResponse, string[] mandatoryFields, bool serializeBodyWithNewtonJson,
+            bool sendGetBody) where T : class
+        {
             var result = default(T);
             resultResponse = default;
             bool v5 = R4MeUtils.IsV5(url);
@@ -456,9 +505,27 @@ namespace Route4MeSDKLibrary.Managers
                                 var httpResponse = HttpResiliencePolicy.GetSyncPolicy()
                                     .Execute(() =>
                                     {
-                                        var task = httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery);
-                                        task.Wait();
-                                        return task.Result;
+                                        if (!sendGetBody || httpContent == null)
+                                        {
+                                            var task = httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery);
+                                            task.Wait();
+                                            return task.Result;
+                                        }
+
+                                        using (var request = new HttpRequestMessage(HttpMethod.Get, uri.PathAndQuery))
+                                        {
+                                            request.Content = httpContent;
+                                            try
+                                            {
+                                                var task = httpClientHolder.HttpClient.SendAsync(request);
+                                                task.Wait();
+                                                return task.Result;
+                                            }
+                                            finally
+                                            {
+                                                request.Content = null;
+                                            }
+                                        }
                                     });
 
                                 httpResponse.EnsureSuccessStatusCode();
