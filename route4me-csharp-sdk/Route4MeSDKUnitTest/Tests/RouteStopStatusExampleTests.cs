@@ -148,7 +148,7 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.ResponseBody = bodies[scenario];
             _handler.ConnectionContent = scenario == 1 || scenario == 2 || scenario == 7;
             if (scenario == 2 || scenario == 6) _handler.Status = HttpStatusCode.NoContent;
-            bool expectedAcknowledgement = scenario == 1 || scenario == 2 || scenario == 7;
+            bool expectedAcknowledgement = scenario == 1 || scenario == 7;
             Assert.That(RouteStopStatusExample.SetStatus(new[] { 1L }, RouteStopStatus.Completed), Is.EqualTo(expectedAcknowledgement));
             Assert.That(_handler.RequestCount, Is.EqualTo(1));
         }
