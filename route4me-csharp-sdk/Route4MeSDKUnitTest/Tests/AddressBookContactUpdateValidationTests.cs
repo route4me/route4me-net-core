@@ -9,7 +9,7 @@ using Route4MeSDK.DataTypes;
 namespace Route4MeSDKUnitTest.Tests
 {
     [TestFixture]
-    public class AddressBookContactUpdateValidationTests
+    public partial class AddressBookContactUpdateValidationTests
     {
         private readonly Route4MeManager _manager = new Route4MeManager("unused");
 
