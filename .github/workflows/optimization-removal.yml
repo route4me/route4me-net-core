@@ -6,6 +6,7 @@ on:
       - '.github/workflows/optimization-removal.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OptimizationRemovalResultTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/InMemorySdkTransport.cs'
 
 permissions:
   contents: read
