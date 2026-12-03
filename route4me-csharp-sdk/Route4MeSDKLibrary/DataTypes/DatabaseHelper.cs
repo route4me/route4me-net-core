@@ -55,8 +55,8 @@ namespace Route4MeSDK.DataTypes
         /// <returns>A string formatted like the columns specified in an SQL 'INSERT INTO' statement.</returns>
         public static string RowToColumnString(DataRow Row)
         {
-            var Collection = Row.ItemArray.Select(item => item as string);
-            return ListToDelimitedString(Collection, "([", "], [", "])");
+            var columns = GetDatatableColumns(Row.Table).Select(column => column.ColumnName);
+            return ListToDelimitedString(columns, "([", "], [", "])");
         }
 
         /// <summary>
@@ -66,8 +66,11 @@ namespace Route4MeSDK.DataTypes
         /// <returns>A string formatted like the values specified in an SQL 'INSERT INTO' statement.</returns>
         public static string RowToValueString(DataRow Row)
         {
-            var Collection = GetDatatableColumns(Row.Table).Select(c => c.ColumnName);
-            return ListToDelimitedString(Collection, "('", "', '", "')");
+            var cells = Row.ItemArray;
+            if (cells.Length == 0) return string.Empty;
+
+            var values = cells.Select(cell => EscapeSingleQuotes(Convert.ToString(cell)));
+            return "('" + string.Join("', '", values) + "')";
         }
 
         /// <summary>
