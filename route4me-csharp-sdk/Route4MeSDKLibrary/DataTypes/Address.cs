@@ -2,6 +2,8 @@
 using System.ComponentModel;
 using System.Runtime.Serialization;
 
+using Newtonsoft.Json;
+
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
 
@@ -17,6 +19,10 @@ namespace Route4MeSDK.DataTypes
     [DataContract]
     public class Address : GenericParameters
     {
+        private double _latitude;
+        private double _longitude;
+        private bool _coordinatesAssigned;
+
         /// <summary>
         ///     Route destination ID
         /// </summary>
@@ -91,13 +97,31 @@ namespace Route4MeSDK.DataTypes
         ///     The latitude of this address
         /// </summary>
         [DataMember(Name = "lat", EmitDefaultValue = false)]
-        public double Latitude { get; set; }
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Include)]
+        public double Latitude
+        {
+            get => _latitude;
+            set
+            {
+                _latitude = value;
+                _coordinatesAssigned = true;
+            }
+        }
 
         /// <summary>
         ///     The longitude of this address
         /// </summary>
         [DataMember(Name = "lng", EmitDefaultValue = false)]
-        public double Longitude { get; set; }
+        [JsonProperty(DefaultValueHandling = DefaultValueHandling.Include)]
+        public double Longitude
+        {
+            get => _longitude;
+            set
+            {
+                _longitude = value;
+                _coordinatesAssigned = true;
+            }
+        }
 
         /// <summary>
         ///     The ID of the route being viewed, modified, or erased.
@@ -606,12 +630,12 @@ namespace Route4MeSDK.DataTypes
 
         public bool ShouldSerializeLatitude()
         {
-            return (Latitude != 0 || Longitude != 0);
+            return _coordinatesAssigned;
         }
 
         public bool ShouldSerializeLongitude()
         {
-            return (Latitude != 0 || Longitude != 0);
+            return _coordinatesAssigned;
         }
 
         public bool ShouldSerializeCustomFields()
