@@ -229,7 +229,12 @@ namespace Route4MeSDK.FastProcessing
 
                         if ((fieldValue?.Length ?? 0) > 0)
                         {
-                            var propinfo = abContact.GetType().GetProperty(csvAddressMapping[csvHeader]);
+                            var propinfo = abContact.GetType().GetProperty(csvAddressMapping[csvHeader] ?? string.Empty);
+                            if (propinfo == null)
+                            {
+                                errorString = "The CSV address mapping for " + csvHeader + " does not name a contact property.";
+                                return;
+                            }
 
                             var fieldType = Nullable.GetUnderlyingType(propinfo.PropertyType) != null
                                 ? Nullable.GetUnderlyingType(propinfo.PropertyType).Name

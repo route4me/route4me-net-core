@@ -155,7 +155,7 @@ namespace Route4MeSDK.DataTypes
         public bool ValidateScheduleFrom(object ScheduleFrom)
         {
             var dtOut = DateTime.MinValue;
-            return DateTime.TryParseExact(ScheduleFrom.ToString(), "yyyy-MM-dd", new CultureInfo("fr-FR"),
+            return DateTime.TryParseExact(ScheduleFrom?.ToString(), "yyyy-MM-dd", new CultureInfo("fr-FR"),
                 DateTimeStyles.None, out dtOut)
                 ? true
                 : false;

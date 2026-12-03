@@ -64,6 +64,8 @@ namespace Route4MeSDKLibrary.Managers
         public Connection GetTelematicsConnectionByToken(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
+            if (connectionParams == null) throw new ArgumentNullException(nameof(connectionParams));
+
             var result = GetJsonObjectFromAPI<Connection>(
                 new GenericParameters(),
                 R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
@@ -83,6 +85,8 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>A connection type object</returns>
         public Task<Tuple<Connection, ResultResponse>> GetTelematicsConnectionByTokenAsync(ConnectionParameters connectionParams)
         {
+            if (connectionParams == null) throw new ArgumentNullException(nameof(connectionParams));
+
             return GetJsonObjectFromAPIAsync<Connection>(
                 new GenericParameters(),
                 R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
