@@ -304,7 +304,7 @@ namespace Route4MeSDK
                 HttpMethodType.Delete,
                 out errorString);
 
-            return string.IsNullOrEmpty(errorString);
+            return string.IsNullOrEmpty(errorString) && response?.Status == true;
         }
 
         /// <summary>
@@ -324,7 +324,7 @@ namespace Route4MeSDK
                 R4MEInfrastructureSettings.ApiHost,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(string.IsNullOrEmpty(response.Item2), response.Item2);
+            return new Tuple<bool, string>(string.IsNullOrEmpty(response.Item2) && response.Item1?.Status == true, response.Item2);
         }
 
         /// <summary>
