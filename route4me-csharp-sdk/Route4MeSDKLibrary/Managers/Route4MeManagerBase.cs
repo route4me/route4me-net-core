@@ -244,10 +244,10 @@ namespace Route4MeSDKLibrary.Managers
 
                                 if (response.IsSuccessStatusCode)
                                 {
-                                    var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                                    result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
                                     if (!(response.Content is StreamContent))
                                         jobId = ExtractJobId(response);
+                                    var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                                    result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
                                 }
                                 else
                                 {
