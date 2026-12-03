@@ -164,6 +164,71 @@ namespace Route4MeSDKUnitTest.Tests
 
         [TestCase(0)]
         [TestCase(1)]
+        public async Task InheritedStateMatchesTheOriginalReader(int scenario)
+        {
+            _handler.Body = "{\"ParametersCollection\":{\"ignored\":\"value\"},\"ConvertBooleansToInteger\":true,\"data\":[{\"VehicleId\":\"fixture-vehicle\",\"ParametersCollection\":{\"ignored\":\"value\"},\"ConvertBooleansToInteger\":false}]}";
+            VehicleTrackResponse baseline;
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(_handler.Body)))
+                baseline = stream.ReadObject<VehicleTrackResponse>();
+            Assert.That(baseline.ParametersCollection, Is.Null);
+            Assert.That(baseline.ConvertBooleansToInteger, Is.False);
+            var result = await ReadTrack(scenario == 1);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1.ParametersCollection, Is.EqualTo(baseline.ParametersCollection));
+            Assert.That(result.Item1.ConvertBooleansToInteger, Is.EqualTo(baseline.ConvertBooleansToInteger));
+            if (baseline.Data[0].ParametersCollection == null)
+                Assert.That(result.Item1.Data[0].ParametersCollection, Is.Null);
+            else
+                Assert.That(result.Item1.Data[0].ParametersCollection, Is.EquivalentTo(baseline.Data[0].ParametersCollection));
+            Assert.That(result.Item1.Data[0].ConvertBooleansToInteger, Is.EqualTo(baseline.Data[0].ConvertBooleansToInteger));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task TrailingMalformedInputReturnsAnError(int scenario)
+        {
+            _handler.Body = LegacyResponse + " unexpected";
+            var result = await ReadTrack(scenario == 1);
+            Assert.That(result.Item1, Is.Null);
+            Assert.That(result.Item2.Status, Is.False);
+            Assert.That(result.Item2.Messages["Error"][0], Is.Not.Empty);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task MalformedMappedAliasesCannotReplaceLegacyValues(int scenario)
+        {
+            _handler.Body = "{\"data\":[{\"lat\":\"ignored-invalid-number\",\"Latitude\":null,\"Timestamp\":4102444800,\"timestamp\":{\"ignored\":true}}]}";
+            var result = await ReadTrack(scenario == 1);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1.Data[0].Latitude, Is.Null);
+            Assert.That(result.Item1.Data[0].Timestamp, Is.EqualTo(4102444800L));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        public async Task EmptyAndNullResponsesKeepTheirShape(int scenario)
+        {
+            var payloads = new[] { "null", "{}", "{\"data\":null}", "{\"data\":[]}", "{\"data\":[null]}" };
+            _handler.Body = payloads[scenario / 2];
+            var result = await ReadTrack(scenario % 2 == 1);
+            Assert.That(result.Item2, Is.Null);
+            if (scenario < 2) Assert.That(result.Item1, Is.Null);
+            else if (scenario < 6) Assert.That(result.Item1.Data, Is.Null);
+            else if (scenario < 8) Assert.That(result.Item1.Data, Is.Empty);
+            else Assert.That(result.Item1.Data, Is.EqualTo(new VehicleTrackItem[] { null }));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
         [TestCase(2)]
         public void StandaloneSerializationKeepsItsExistingFieldNames(int serializer)
         {

@@ -866,15 +866,15 @@ namespace Route4MeSDKLibrary.Managers
                 End = vehicleParameters.End
             };
 
-            var result = GetJsonObjectFromAPI<string>(
+            var result = GetJsonObjectFromAPI<VehicleTrackReadResponse>(
                 newParams,
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleParameters.VehicleId + "/" + "track",
                 HttpMethodType.Get,
-                true,
                 false,
+                true,
                 out resultResponse);
 
-            return resultResponse == null ? ReadVehicleTrackResponse(result, out resultResponse) : null;
+            return result?.ToResponse();
         }
 
         /// <summary>
@@ -890,76 +890,78 @@ namespace Route4MeSDKLibrary.Managers
                 End = vehicleParameters.End
             };
 
-            return ReadVehicleTrackResponseAsync(GetJsonObjectFromAPIAsync<string>(
+            return ReadVehicleTrackResponseAsync(GetJsonObjectFromAPIAsync<VehicleTrackReadResponse>(
                 newParams,
                 R4MEInfrastructureSettingsV5.Vehicles + "/" + vehicleParameters.VehicleId + "/" + "track",
                 HttpMethodType.Get,
                 null,
-                false,
-                true));
+                true,
+                false));
         }
 
         private static async Task<Tuple<VehicleTrackResponse, ResultResponse>> ReadVehicleTrackResponseAsync(
-            Task<Tuple<string, ResultResponse, string>> request)
+            Task<Tuple<VehicleTrackReadResponse, ResultResponse, string>> request)
         {
             var result = await request.ConfigureAwait(false);
-            var error = result.Item2;
-            var response = error == null ? ReadVehicleTrackResponse(result.Item1, out error) : null;
-            return Tuple.Create(response, error);
+            return Tuple.Create(result.Item1?.ToResponse(), result.Item2);
         }
 
-        private static VehicleTrackResponse ReadVehicleTrackResponse(string json, out ResultResponse error)
+        [JsonObject(MemberSerialization.OptIn)]
+        private sealed class VehicleTrackReadResponse
         {
-            error = null;
-            if (json == null) return null;
+            [JsonProperty("data", ItemConverterType = typeof(VehicleTrackItemReader))]
+            public VehicleTrackItem[] Data { get; set; }
 
-            try
+            public VehicleTrackResponse ToResponse()
             {
-                JToken response;
-                using (var textReader = new StringReader(json))
-                using (var reader = new JsonTextReader(textReader) { DateParseHandling = DateParseHandling.None })
-                    response = JToken.Load(reader);
+                return VehicleTrackResponse.FromTrackData(Data);
+            }
+        }
 
-                // Keep the public model's existing DataContract behavior. Only this endpoint
-                // accepts mapped field names as aliases for the legacy PascalCase fields.
-                if (response is JObject envelope && envelope["data"] is JArray points)
+        private sealed class VehicleTrackItemReader : JsonConverter
+        {
+            public override bool CanWrite => false;
+
+            public override bool CanConvert(Type objectType) => objectType == typeof(VehicleTrackItem);
+
+            public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+            {
+                if (reader.TokenType == JsonToken.Null) return null;
+                var previousDateHandling = reader.DateParseHandling;
+                JObject point;
+                try
                 {
-                    foreach (var value in points)
-                    {
-                        if (!(value is JObject point)) continue;
-                        CopyVehicleTrackField(point, "vehicle_id", nameof(VehicleTrackItem.VehicleId));
-                        CopyVehicleTrackField(point, "member_id", nameof(VehicleTrackItem.MemberId));
-                        CopyVehicleTrackField(point, "lat", nameof(VehicleTrackItem.Latitude));
-                        CopyVehicleTrackField(point, "lng", nameof(VehicleTrackItem.Longitude));
-                        CopyVehicleTrackField(point, "altitude", nameof(VehicleTrackItem.Altitude));
-                        CopyVehicleTrackField(point, "speed", nameof(VehicleTrackItem.Speed));
-                        CopyVehicleTrackField(point, "timestamp", nameof(VehicleTrackItem.Timestamp));
-                    }
+                    reader.DateParseHandling = DateParseHandling.None;
+                    point = JObject.Load(reader);
                 }
+                finally
+                {
+                    reader.DateParseHandling = previousDateHandling;
+                }
+
+                // Normalize one point at a time and keep explicit legacy null/zero values.
+                CopyVehicleTrackField(point, "vehicle_id", nameof(VehicleTrackItem.VehicleId));
+                CopyVehicleTrackField(point, "member_id", nameof(VehicleTrackItem.MemberId));
+                CopyVehicleTrackField(point, "lat", nameof(VehicleTrackItem.Latitude));
+                CopyVehicleTrackField(point, "lng", nameof(VehicleTrackItem.Longitude));
+                CopyVehicleTrackField(point, "altitude", nameof(VehicleTrackItem.Altitude));
+                CopyVehicleTrackField(point, "speed", nameof(VehicleTrackItem.Speed));
+                CopyVehicleTrackField(point, "timestamp", nameof(VehicleTrackItem.Timestamp));
 
                 using (var stream = new MemoryStream())
                 {
                     using (var writer = new JsonTextWriter(new StreamWriter(stream, new UTF8Encoding(false), 1024, true)))
                     {
-                        response.WriteTo(writer);
+                        point.WriteTo(writer);
                         writer.Flush();
                     }
                     stream.Position = 0;
-                    return stream.ReadObject<VehicleTrackResponse>();
+                    return stream.ReadObject<VehicleTrackItem>();
                 }
             }
-            catch (Exception exception)
-            {
-                error = new ResultResponse { Status = false };
-                if (exception.Message != null)
-                    error.Messages = new Dictionary<string, string[]> { { "Error", new[] { exception.Message } } };
-                if (exception.InnerException?.Message != null)
-                {
-                    if (error.Messages == null) error.Messages = new Dictionary<string, string[]>();
-                    error.Messages.Add("InnerException Error", new[] { exception.InnerException.Message });
-                }
-                return null;
-            }
+
+            public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+                => throw new NotSupportedException();
         }
 
         private static void CopyVehicleTrackField(JObject point, string mappedName, string legacyName)
