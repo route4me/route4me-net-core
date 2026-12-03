@@ -6602,17 +6602,18 @@ namespace Route4MeSDK
                     {
                         case HttpMethodType.Get:
                             {
-                                var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery).ConfigureAwait(false);
-
-                                if (isString)
+                                using (var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery).ConfigureAwait(false))
                                 {
-                                    result = response.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = parseWithNewtonJson
-                                        ? response.ReadObjectNew<T>()
-                                        : response.ReadObject<T>();
+                                    if (isString)
+                                    {
+                                        result = response.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = parseWithNewtonJson
+                                            ? response.ReadObjectNew<T>()
+                                            : response.ReadObject<T>();
+                                    }
                                 }
                                 break;
                             }
