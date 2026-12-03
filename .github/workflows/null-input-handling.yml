@@ -1,0 +1,37 @@
+name: Offline null input handling
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/null-input-handling.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/**/*.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/*.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/NullInputHandlingTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  null-input-handling:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the offline null input tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.NullInputHandlingTests' --logger 'trx;LogFileName=null-input-handling.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/null-input-handling.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('MissingServiceTimeMapReturnsNull', 'MissingServiceTimeEntryReturnsNull', 'ExistingServiceTimeEntryIsPreserved', 'NullScheduleDateIsInvalid', 'MalformedScheduleDateIsInvalid', 'ValidScheduleDateRemainsValid', 'SyncTelematicsNullParametersNameTheArgument', 'AsyncTelematicsNullParametersNameTheArgument', 'MissingConfigurationFileReturnsNull', 'MissingSettingsSectionReturnsNull', 'NullSettingsSectionReturnsNull', 'EmptySettingsSectionReturnsNull', 'ExistingSettingIsPreserved', 'MissingSettingKeyReturnsNull', 'UnknownMandatoryFieldReturnsValidationError', 'NullMandatoryFieldReturnsValidationError', 'KnownMandatoryFieldRemainsValid', 'UnknownCsvMappingReturnsError', 'NullCsvMappingReturnsError', 'KnownCsvMappingStillReadsContact')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all twenty null input tests to run.' }
+          foreach ($case in $expected) {
+            $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+            if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+          }
