@@ -363,29 +363,6 @@ namespace Route4MeSDKLibrary.Managers
                 };
                 result = null;
             }
-            catch (HttpListenerException e)
-            {
-                resultResponse = new ResultResponse
-                {
-                    Status = false
-                };
-
-                if (e.Message != null)
-                    resultResponse.Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {e.Message}}
-                    };
-
-                if ((e.InnerException?.Message ?? null) != null)
-                {
-                    if (resultResponse.Messages == null)
-                        resultResponse.Messages = new Dictionary<string, string[]>();
-
-                    resultResponse.Messages.Add("Error", new[] { e.InnerException.Message });
-                }
-
-                result = null;
-            }
             catch (Exception e)
             {
                 resultResponse = new ResultResponse
@@ -676,29 +653,6 @@ namespace Route4MeSDKLibrary.Managers
                         }}
                     }
                 };
-                result = null;
-            }
-            catch (HttpListenerException e)
-            {
-                resultResponse = new ResultResponse
-                {
-                    Status = false
-                };
-
-                if (e.Message != null)
-                    resultResponse.Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {e.Message}}
-                    };
-
-                if ((e.InnerException?.Message ?? null) != null)
-                {
-                    if (resultResponse.Messages == null)
-                        resultResponse.Messages = new Dictionary<string, string[]>();
-
-                    resultResponse.Messages.Add("Error", new[] { e.InnerException.Message });
-                }
-
                 result = null;
             }
             catch (Exception e)
