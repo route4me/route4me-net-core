@@ -1,0 +1,49 @@
+name: Offline route-stop status example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/route-stop-status-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteStatusManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteStatus/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/StatusResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/RouteStopStatusExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RouteStopStatusExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  route-stop-status-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example project without running its other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the compiled example with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~RouteStopStatusExampleTests --logger 'trx;LogFileName=route-stop-status-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/route-stop-status-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('Skipped', 'Completed', 'Failed', 'Empty') | ForEach-Object { "SupportedStatusesUseExplicitDestinationIds($_)" }
+          $expected += 0..4 | ForEach-Object { "InvalidDestinationIdsAreRejectedBeforeTransport($_)" }
+          $expected += 'UndefinedStatusIsRejectedBeforeTransport(-1)', 'UndefinedStatusIsRejectedBeforeTransport(4)'
+          foreach ($method in @('MissingCredentialsAreRejectedBeforeTransport', 'HttpFailureWithSuccessShapedBodyIsNotAcknowledged')) {
+            $expected += "${method}(False)", "${method}(True)"
+          }
+          $expected += 0..7 | ForEach-Object { "ResponseSemanticsMatchSdkAcknowledgement($_)" }
+          if ($expected.Count -ne 23 -or $tests.Count -ne $expected.Count) { throw 'Expected all 23 route-stop status example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
