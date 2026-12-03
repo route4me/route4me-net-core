@@ -108,6 +108,7 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That((long)_handler.Body["route_destination_id"], Is.EqualTo(123));
             var sent = (JObject)_handler.Body["barcodes"][0];
             Assert.That((string)sent["barcode"], Is.EqualTo("fixture-barcode"));
+            Assert.That((string)sent["scanned_at"], Is.EqualTo("2026-01-02T03:04:05+03:00"));
             AssertBarcodeNumbers(sent, state);
         }
 
@@ -138,6 +139,7 @@ namespace Route4MeSDKUnitTest.Tests
             AssertPost(R4MEInfrastructureSettingsV5.RouteAddressDynamicInsert);
             AssertNumber(_handler.Body, "max_increase_percent_allowed", state, 500);
             Assert.That((string)_handler.Body["route_ids"][0], Is.EqualTo("fixture-route"));
+            Assert.That((string)_handler.Body["query"], Is.EqualTo("2026-01-02T03:04:05+03:00"));
             Assert.That(response, Has.Length.EqualTo(1));
             Assert.That(response[0].RouteId, Is.EqualTo("fixture-match"));
         }
@@ -250,7 +252,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         private static BarcodeDataRequest CreateBarcode(int state)
         {
-            var request = new BarcodeDataRequest { Barcode = "fixture-barcode" };
+            var request = new BarcodeDataRequest { Barcode = "fixture-barcode", ScannedAt = "2026-01-02T03:04:05+03:00" };
             if (state != 0)
             {
                 request.Latitude = state == 1 ? 0 : 12.5;
@@ -263,7 +265,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         private static DynamicInsertRequest CreateDynamicInsert(int state)
         {
-            var request = new DynamicInsertRequest { RouteIds = new[] { "fixture-route" } };
+            var request = new DynamicInsertRequest { RouteIds = new[] { "fixture-route" }, Query = "2026-01-02T03:04:05+03:00" };
             if (state != 0) request.MaxIncreasePercentAllowed = state == 1 ? 0 : 500;
             return request;
         }
@@ -323,7 +325,9 @@ namespace Route4MeSDKUnitTest.Tests
                 Method = request.Method;
                 Uri = request.RequestUri;
                 MediaType = request.Content.Headers.ContentType.MediaType;
-                Body = JObject.Parse(await request.Content.ReadAsStringAsync().ConfigureAwait(false));
+                using (var text = new StringReader(await request.Content.ReadAsStringAsync().ConfigureAwait(false)))
+                using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None })
+                    Body = JObject.Load(reader);
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(ResponseBody)))

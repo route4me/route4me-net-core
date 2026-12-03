@@ -1,3 +1,4 @@
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text;
@@ -20,7 +21,7 @@ namespace Route4MeSDKLibrary.Managers
                  (barcode.HasTimestampDate && barcode.TimestampDate == 0) ||
                  (barcode.HasTimestampUtc && barcode.TimestampUtc == 0)))) return null;
 
-            var body = JObject.Parse(R4MeUtils.SerializeObjectToJson(parameters));
+            var body = ReadBody(R4MeUtils.SerializeObjectToJson(parameters));
             if (parameters.Barcodes != null)
                 for (var index = 0; index < parameters.Barcodes.Length; index++)
                 {
@@ -40,7 +41,7 @@ namespace Route4MeSDKLibrary.Managers
             if (parameters == null || !parameters.HasMaxIncreasePercentAllowed ||
                 parameters.MaxIncreasePercentAllowed != 0) return null;
 
-            var body = JObject.Parse(R4MeUtils.SerializeObjectToJson(parameters));
+            var body = ReadBody(R4MeUtils.SerializeObjectToJson(parameters));
             if (parameters.HasMaxIncreasePercentAllowed)
                 body["max_increase_percent_allowed"] = parameters.MaxIncreasePercentAllowed;
             return Create(body);
@@ -49,6 +50,13 @@ namespace Route4MeSDKLibrary.Managers
         private static HttpContent Create(JObject body)
         {
             return new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+        }
+
+        private static JObject ReadBody(string json)
+        {
+            using (var text = new StringReader(json))
+            using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None })
+                return JObject.Load(reader);
         }
     }
 }
