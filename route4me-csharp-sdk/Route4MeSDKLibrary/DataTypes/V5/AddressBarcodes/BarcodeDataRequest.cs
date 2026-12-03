@@ -10,6 +10,19 @@ namespace Route4MeSDK.DataTypes.V5
     [DataContract]
     public class BarcodeDataRequest : GenericParameters
     {
+        // Nullable storage distinguishes an omitted value from an explicitly assigned zero.
+        [DataMember(Name = "lat", EmitDefaultValue = false)]
+        private double? _latitude;
+
+        [DataMember(Name = "lan", EmitDefaultValue = false)]
+        private double? _longitude;
+
+        [DataMember(Name = "timestamp_date", EmitDefaultValue = false)]
+        private long? _timestampDate;
+
+        [DataMember(Name = "timestamp_utc", EmitDefaultValue = false)]
+        private long? _timestampUtc;
+
         /// <summary>
         ///     Barcode
         /// </summary>
@@ -25,26 +38,42 @@ namespace Route4MeSDK.DataTypes.V5
         /// <summary>
         ///     Latitude
         /// </summary>
-        [DataMember(Name = "lat", EmitDefaultValue = false)]
-        public double Latitude { get; set; }
+        [IgnoreDataMember]
+        public double Latitude
+        {
+            get => _latitude.GetValueOrDefault();
+            set => _latitude = value;
+        }
 
         /// <summary>
         ///     Longitude
         /// </summary>
-        [DataMember(Name = "lan", EmitDefaultValue = false)]
-        public double Longitude { get; set; }
+        [IgnoreDataMember]
+        public double Longitude
+        {
+            get => _longitude.GetValueOrDefault();
+            set => _longitude = value;
+        }
 
         /// <summary>
         ///     Date
         /// </summary>
-        [DataMember(Name = "timestamp_date", EmitDefaultValue = false)]
-        public long TimestampDate { get; set; }
+        [IgnoreDataMember]
+        public long TimestampDate
+        {
+            get => _timestampDate.GetValueOrDefault();
+            set => _timestampDate = value;
+        }
 
         /// <summary>
         ///     UTC data
         /// </summary>
-        [DataMember(Name = "timestamp_utc", EmitDefaultValue = false)]
-        public long TimestampUtc { get; set; }
+        [IgnoreDataMember]
+        public long TimestampUtc
+        {
+            get => _timestampUtc.GetValueOrDefault();
+            set => _timestampUtc = value;
+        }
 
         /// <summary>
         ///     Scanned at
