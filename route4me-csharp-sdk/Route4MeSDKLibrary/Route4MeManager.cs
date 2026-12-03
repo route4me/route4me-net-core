@@ -2510,46 +2510,51 @@ namespace Route4MeSDK
             if (!string.IsNullOrEmpty(noteParameters.ActivityType))
                 strUpdateType = noteParameters.ActivityType;
 
-            HttpContent httpContent;
+            HttpContent httpContent = null;
             FileStream attachmentFileStream = null;
             StreamContent attachmentStreamContent = null;
 
-            if (attachmentFilePath != null)
+            try
             {
-                attachmentFileStream = File.OpenRead(attachmentFilePath);
-                attachmentStreamContent = new StreamContent(attachmentFileStream);
-
-                httpContent = new MultipartFormDataContent
+                if (attachmentFilePath != null)
                 {
-                    {attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath)},
-                    {new StringContent(strUpdateType), "strUpdateType"},
-                    {new StringContent(noteContents), "strNoteContents"}
-                };
+                    attachmentFileStream = File.OpenRead(attachmentFilePath);
+                    attachmentStreamContent = new StreamContent(attachmentFileStream);
+
+                    var multipartFormDataContent = new MultipartFormDataContent();
+                    httpContent = multipartFormDataContent;
+                    multipartFormDataContent.Add(attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath));
+                    multipartFormDataContent.Add(new StringContent(strUpdateType), "strUpdateType");
+                    multipartFormDataContent.Add(new StringContent(noteContents), "strNoteContents");
+                }
+                else
+                {
+                    var keyValues = new List<KeyValuePair<string, string>>
+                    {
+                        new KeyValuePair<string, string>("strUpdateType", strUpdateType),
+                        new KeyValuePair<string, string>("strNoteContents", noteContents)
+                    };
+
+                    httpContent = new FormUrlEncodedContent(keyValues);
+                }
+
+                var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
+                    R4MEInfrastructureSettings.AddRouteNotesHost,
+                    HttpMethodType.Post,
+                    httpContent,
+                    out errorString);
+
+                if (response != null && response.Note == null && response.Status == false)
+                    errorString = "Note not added";
+
+                return response?.Note;
             }
-            else
+            finally
             {
-                var keyValues = new List<KeyValuePair<string, string>>
-                {
-                    new KeyValuePair<string, string>("strUpdateType", strUpdateType),
-                    new KeyValuePair<string, string>("strNoteContents", noteContents)
-                };
-
-                httpContent = new FormUrlEncodedContent(keyValues);
+                httpContent?.Dispose();
+                attachmentStreamContent?.Dispose();
+                attachmentFileStream?.Dispose();
             }
-
-            var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
-                R4MEInfrastructureSettings.AddRouteNotesHost,
-                HttpMethodType.Post,
-                httpContent,
-                out errorString);
-
-            if (attachmentStreamContent != null) attachmentStreamContent.Dispose();
-            if (attachmentFileStream != null) attachmentFileStream.Dispose();
-
-            if (response != null && response.Note == null && response.Status == false)
-                errorString = "Note not added";
-
-            return response?.Note;
         }
 
         /// <summary>
@@ -2566,47 +2571,52 @@ namespace Route4MeSDK
             if (!string.IsNullOrEmpty(noteParameters.ActivityType))
                 strUpdateType = noteParameters.ActivityType;
 
-            HttpContent httpContent;
+            HttpContent httpContent = null;
             FileStream attachmentFileStream = null;
             StreamContent attachmentStreamContent = null;
 
-            if (attachmentFilePath != null)
+            try
             {
-                attachmentFileStream = File.OpenRead(attachmentFilePath);
-                attachmentStreamContent = new StreamContent(attachmentFileStream);
-
-                httpContent = new MultipartFormDataContent
+                if (attachmentFilePath != null)
                 {
-                    {attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath)},
-                    {new StringContent(strUpdateType), "strUpdateType"},
-                    {new StringContent(noteContents), "strNoteContents"}
-                };
+                    attachmentFileStream = File.OpenRead(attachmentFilePath);
+                    attachmentStreamContent = new StreamContent(attachmentFileStream);
+
+                    var multipartFormDataContent = new MultipartFormDataContent();
+                    httpContent = multipartFormDataContent;
+                    multipartFormDataContent.Add(attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath));
+                    multipartFormDataContent.Add(new StringContent(strUpdateType), "strUpdateType");
+                    multipartFormDataContent.Add(new StringContent(noteContents), "strNoteContents");
+                }
+                else
+                {
+                    var keyValues = new List<KeyValuePair<string, string>>
+                    {
+                        new KeyValuePair<string, string>("strUpdateType", strUpdateType),
+                        new KeyValuePair<string, string>("strNoteContents", noteContents)
+                    };
+
+                    httpContent = new FormUrlEncodedContent(keyValues);
+                }
+
+                var response = await GetJsonObjectFromAPIAsync<AddAddressNoteResponse>(noteParameters,
+                    R4MEInfrastructureSettings.AddRouteNotesHost,
+                    HttpMethodType.Post,
+                    httpContent,
+                    false,
+                    false).ConfigureAwait(false);
+
+                if (response.Item1 != null && response.Item1.Note == null && response.Item1.Status == false)
+                    response = new Tuple<AddAddressNoteResponse, string>(response.Item1, "Note not added");
+
+                return new Tuple<AddressNote, string>(response.Item1?.Note, response.Item2);
             }
-            else
+            finally
             {
-                var keyValues = new List<KeyValuePair<string, string>>
-                {
-                    new KeyValuePair<string, string>("strUpdateType", strUpdateType),
-                    new KeyValuePair<string, string>("strNoteContents", noteContents)
-                };
-
-                httpContent = new FormUrlEncodedContent(keyValues);
+                httpContent?.Dispose();
+                attachmentStreamContent?.Dispose();
+                attachmentFileStream?.Dispose();
             }
-
-            var response = await GetJsonObjectFromAPIAsync<AddAddressNoteResponse>(noteParameters,
-                R4MEInfrastructureSettings.AddRouteNotesHost,
-                HttpMethodType.Post,
-                httpContent,
-                false,
-                false).ConfigureAwait(false);
-
-            if (attachmentStreamContent != null) attachmentStreamContent.Dispose();
-            if (attachmentFileStream != null) attachmentFileStream.Dispose();
-
-            if (response.Item1 != null && response.Item1.Note == null && response.Item1.Status == false)
-                response = new Tuple<AddAddressNoteResponse, string>(response.Item1, "Note not added");
-
-            return new Tuple<AddressNote, string>(response.Item1?.Note, response.Item2);
         }
 
         /// <summary>
@@ -2621,43 +2631,46 @@ namespace Route4MeSDK
         /// <returns>Created address note</returns>
         public AddressNote AddAddressNote(NoteParameters noteParameters, out string errorString)
         {
-            //HttpContent httpContent = null;
             FileStream attachmentFileStream = null;
             StreamContent attachmentStreamContent = null;
 
             var multipartFormDataContent = new MultipartFormDataContent();
-
-            if (noteParameters.StrFileName != null)
-            {
-                attachmentFileStream = File.OpenRead(noteParameters.StrFileName);
-                attachmentStreamContent = new StreamContent(attachmentFileStream);
-                multipartFormDataContent.Add(attachmentStreamContent, "strFilename",
-                    Path.GetFileName(noteParameters.StrFileName));
-            }
-
-            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
-            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
-
-            if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
-                foreach (var customNote in noteParameters.CustomNoteTypes)
-                    multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
-
             HttpContent httpContent = multipartFormDataContent;
 
-            var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
-                R4MEInfrastructureSettings.AddRouteNotesHost,
-                HttpMethodType.Post,
-                httpContent,
-                out errorString);
+            try
+            {
+                if (noteParameters.StrFileName != null)
+                {
+                    attachmentFileStream = File.OpenRead(noteParameters.StrFileName);
+                    attachmentStreamContent = new StreamContent(attachmentFileStream);
+                    multipartFormDataContent.Add(attachmentStreamContent, "strFilename",
+                        Path.GetFileName(noteParameters.StrFileName));
+                }
 
+                multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
+                multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
 
-            if (attachmentStreamContent != null) attachmentStreamContent.Dispose();
-            if (attachmentFileStream != null) attachmentFileStream.Dispose();
+                if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
+                    foreach (var customNote in noteParameters.CustomNoteTypes)
+                        multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
 
-            if (response != null && response.Note == null && response.Status == false)
-                errorString = "Note not added";
+                var response = GetJsonObjectFromAPI<AddAddressNoteResponse>(noteParameters,
+                    R4MEInfrastructureSettings.AddRouteNotesHost,
+                    HttpMethodType.Post,
+                    httpContent,
+                    out errorString);
 
-            return response?.Note;
+                if (response != null && response.Note == null && response.Status == false)
+                    errorString = "Note not added";
+
+                return response?.Note;
+            }
+            finally
+            {
+                httpContent?.Dispose();
+                attachmentStreamContent?.Dispose();
+                attachmentFileStream?.Dispose();
+            }
         }
 
         /// <summary>
@@ -2671,44 +2684,47 @@ namespace Route4MeSDK
         /// <returns>Created address note</returns>
         public async Task<Tuple<AddressNote, string>> AddAddressNoteAsync(NoteParameters noteParameters)
         {
-            //HttpContent httpContent = null;
             FileStream attachmentFileStream = null;
             StreamContent attachmentStreamContent = null;
 
             var multipartFormDataContent = new MultipartFormDataContent();
-
-            if (noteParameters.StrFileName != null)
-            {
-                attachmentFileStream = File.OpenRead(noteParameters.StrFileName);
-                attachmentStreamContent = new StreamContent(attachmentFileStream);
-                multipartFormDataContent.Add(attachmentStreamContent, "strFilename",
-                    Path.GetFileName(noteParameters.StrFileName));
-            }
-
-            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
-            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
-
-            if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
-                foreach (var customNote in noteParameters.CustomNoteTypes)
-                    multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
-
             HttpContent httpContent = multipartFormDataContent;
 
-            var response = await GetJsonObjectFromAPIAsync<AddAddressNoteResponse>(noteParameters,
-                R4MEInfrastructureSettings.AddRouteNotesHost,
-                HttpMethodType.Post,
-                httpContent,
-                false,
-                false).ConfigureAwait(false);
+            try
+            {
+                if (noteParameters.StrFileName != null)
+                {
+                    attachmentFileStream = File.OpenRead(noteParameters.StrFileName);
+                    attachmentStreamContent = new StreamContent(attachmentFileStream);
+                    multipartFormDataContent.Add(attachmentStreamContent, "strFilename",
+                        Path.GetFileName(noteParameters.StrFileName));
+                }
 
+                multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
+                multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
 
-            if (attachmentStreamContent != null) attachmentStreamContent.Dispose();
-            if (attachmentFileStream != null) attachmentFileStream.Dispose();
+                if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
+                    foreach (var customNote in noteParameters.CustomNoteTypes)
+                        multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
 
-            if (response.Item1 != null && response.Item1.Note == null && response.Item1.Status == false)
-                response = new Tuple<AddAddressNoteResponse, string>(response.Item1, "Note not added");
+                var response = await GetJsonObjectFromAPIAsync<AddAddressNoteResponse>(noteParameters,
+                    R4MEInfrastructureSettings.AddRouteNotesHost,
+                    HttpMethodType.Post,
+                    httpContent,
+                    false,
+                    false).ConfigureAwait(false);
 
-            return new Tuple<AddressNote, string>(response.Item1?.Note, response.Item2);
+                if (response.Item1 != null && response.Item1.Note == null && response.Item1.Status == false)
+                    response = new Tuple<AddAddressNoteResponse, string>(response.Item1, "Note not added");
+
+                return new Tuple<AddressNote, string>(response.Item1?.Note, response.Item2);
+            }
+            finally
+            {
+                httpContent?.Dispose();
+                attachmentStreamContent?.Dispose();
+                attachmentFileStream?.Dispose();
+            }
         }
 
         /// <summary>
@@ -4149,22 +4165,28 @@ namespace Route4MeSDK
                 Fields = new[] { "address_id" }
             };
 
-            var response = GetAddressBookContactsByGroup(
-                addressBookGroupParams,
-                out errorString);
+            try
+            {
+                var response = GetAddressBookContactsByGroup(
+                    addressBookGroupParams,
+                    out errorString);
 
-            if ((response?.Results?.Length ?? 0) < 1) return null;
+                if ((response?.Results?.Length ?? 0) < 1) return null;
 
-            var contactIDs = new List<long>();
+                var contactIDs = new List<long>();
 
-            foreach (object[] oContId in response.Results)
-                if (long.TryParse(oContId[0].ToString(), out var __))
-                    contactIDs.Add(Convert.ToInt64(oContId[0]));
+                foreach (object[] oContId in response.Results)
+                    if (long.TryParse(oContId[0].ToString(), out var __))
+                        contactIDs.Add(Convert.ToInt64(oContId[0]));
 
-            var removeGroupParams = new AddressBookGroupParameters { GroupId = addressBookGroup.GroupId };
-            RemoveAddressBookGroup(removeGroupParams, out errorString);
-
-            return contactIDs.Count > 0 ? contactIDs.ToArray() : null;
+                return contactIDs.Count > 0 ? contactIDs.ToArray() : null;
+            }
+            finally
+            {
+                var removeGroupParams = new AddressBookGroupParameters { GroupId = addressBookGroup.GroupId };
+                RemoveAddressBookGroup(removeGroupParams, out var cleanupError);
+                if (string.IsNullOrEmpty(errorString)) errorString = cleanupError;
+            }
         }
 
         /// <summary>
@@ -4218,21 +4240,31 @@ namespace Route4MeSDK
                 Fields = new[] { "address_id" }
             };
 
-            var response = await GetAddressBookContactsByGroupAsync(
-                addressBookGroupParams).ConfigureAwait(false);
+            var errorString = addressBookGroup.Item2;
+            long[] contactIDs = null;
+            try
+            {
+                var response = await GetAddressBookContactsByGroupAsync(
+                    addressBookGroupParams).ConfigureAwait(false);
+                errorString = response.Item2;
 
-            if ((response.Item1?.Results?.Length ?? 0) < 1) return new Tuple<long[], string>(null, response.Item2);
+                if ((response.Item1?.Results?.Length ?? 0) > 0)
+                {
+                    var ids = new List<long>();
+                    foreach (object[] oContId in response.Item1.Results)
+                        if (long.TryParse(oContId[0].ToString(), out var __))
+                            ids.Add(Convert.ToInt64(oContId[0]));
+                    if (ids.Count > 0) contactIDs = ids.ToArray();
+                }
+            }
+            finally
+            {
+                var removeGroupParams = new AddressBookGroupParameters { GroupId = addressBookGroup.Item1.GroupId };
+                var cleanup = await RemoveAddressBookGroupAsync(removeGroupParams).ConfigureAwait(false);
+                if (string.IsNullOrEmpty(errorString)) errorString = cleanup.Item2;
+            }
 
-            var contactIDs = new List<long>();
-
-            foreach (object[] oContId in response.Item1.Results)
-                if (long.TryParse(oContId[0].ToString(), out var __))
-                    contactIDs.Add(Convert.ToInt64(oContId[0]));
-
-            var removeGroupParams = new AddressBookGroupParameters { GroupId = addressBookGroup.Item1.GroupId };
-            var res = await RemoveAddressBookGroupAsync(removeGroupParams).ConfigureAwait(false);
-
-            return new Tuple<long[], string>(contactIDs.Count > 0 ? contactIDs.ToArray() : null, res.Item2);
+            return new Tuple<long[], string>(contactIDs, errorString);
         }
 
         /// <summary>
