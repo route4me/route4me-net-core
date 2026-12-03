@@ -25,6 +25,7 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class UpdateInputPreservationTests
     {
+        private static readonly string Origin = new Uri(R4MEInfrastructureSettingsV5.MainHost).GetLeftPart(UriPartial.Authority);
         private Func<HttpMessageHandler> _previousFactory;
         private IDictionary _cachedClients;
         private object _cacheLock;
@@ -42,8 +43,8 @@ namespace Route4MeSDKUnitTest.Tests
             _handler = new UpdateResponseHandler();
             lock (_cacheLock)
             {
-                _previousClient = _cachedClients[R4MEInfrastructureSettings.MainHost];
-                _cachedClients.Remove(R4MEInfrastructureSettings.MainHost);
+                _previousClient = _cachedClients[Origin];
+                _cachedClients.Remove(Origin);
                 Route4MeConfig.HttpMessageHandlerFactory = () => _handler;
             }
         }
@@ -53,9 +54,9 @@ namespace Route4MeSDKUnitTest.Tests
         {
             lock (_cacheLock)
             {
-                var testClient = _cachedClients[R4MEInfrastructureSettings.MainHost];
-                _cachedClients.Remove(R4MEInfrastructureSettings.MainHost);
-                if (_previousClient != null) _cachedClients.Add(R4MEInfrastructureSettings.MainHost, _previousClient);
+                var testClient = _cachedClients[Origin];
+                _cachedClients.Remove(Origin);
+                if (_previousClient != null) _cachedClients.Add(Origin, _previousClient);
                 if (testClient != null)
                     ((HttpClient)testClient.GetType().GetProperty("HttpClient").GetValue(testClient)).Dispose();
                 Route4MeConfig.HttpMessageHandlerFactory = _previousFactory;
