@@ -361,7 +361,7 @@ namespace Route4MeSDKLibrary.Managers
             return new ResultResponse
             {
                 Status = false,
-                Messages = new Dictionary<string, string[]> { {key, new[] {message}} }
+                Messages = new Dictionary<string, string[]> { { key, new[] { message } } }
             };
         }
 
