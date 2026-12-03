@@ -138,6 +138,8 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(1)]
         [TestCase(2)]
         [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
         public void InvalidArgumentsDoNotSendARequest(int scenario)
         {
             var cases = new[]
@@ -145,7 +147,9 @@ namespace Route4MeSDKUnitTest.Tests
                 new[] { "route-id" },
                 new[] { "route-id", " " },
                 new[] { "route-id", "fixture-optimization", "--unknown" },
-                new[] { "route-id", "fixture-optimization", "--async", "extra" }
+                new[] { "route-id", "fixture-optimization", "--async", "extra" },
+                new[] { "route-id", "--async" },
+                new[] { "route-id", "--help", "--async" }
             };
             Assert.That(OptimizationRouteIdExample.Run(cases[scenario]), Is.EqualTo(2));
             Assert.That(_handler.RequestCount, Is.Zero);

@@ -47,9 +47,11 @@ jobs:
             'InvalidArgumentsDoNotSendARequest(1)',
             'InvalidArgumentsDoNotSendARequest(2)',
             'InvalidArgumentsDoNotSendARequest(3)',
+            'InvalidArgumentsDoNotSendARequest(4)',
+            'InvalidArgumentsDoNotSendARequest(5)',
             'MissingApiKeyDoesNotSendARequest'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all sixteen route ID example cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all eighteen route ID example cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
