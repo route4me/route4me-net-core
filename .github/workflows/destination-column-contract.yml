@@ -1,0 +1,36 @@
+name: Offline destination column contract verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/destination-column-contract.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteDestinationsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DestinationColumnContractTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  destination-column-contract:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify the in-memory destination column contract
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~DestinationColumnContractTests --logger 'trx;LogFileName=destination-columns.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/destination-columns.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('SyncDestinationColumnEditPreservesPayloadAndResponse', 'AsyncDestinationColumnEditPreservesPayloadAndResponse')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected both destination column cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
