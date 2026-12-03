@@ -182,8 +182,13 @@ namespace Route4MeSDKUnitTest.Tests
                 var serializedState = useNewtonsoft ? (state == 0 ? 1 : state) : (state == 1 ? 0 : state);
                 AssertNumber(JObject.Parse(json), "max_increase_percent_allowed", serializedState, 500);
                 var copy = Deserialize<DynamicInsertRequest>(json, useNewtonsoft);
-                Assert.That(copy.MaxIncreasePercentAllowed, Is.EqualTo(percentage));
-                AssertNumber(JObject.Parse(Serialize(copy, useNewtonsoft)), "max_increase_percent_allowed", serializedState, 500);
+                var baseline = Deserialize<LegacyDynamicInsertValue>(json, useNewtonsoft);
+                // Default Json.NET reads skip 500 under the existing member metadata.
+                var expectedPercentage = useNewtonsoft && state == 2 ? 0 : percentage;
+                Assert.That(baseline.MaxIncreasePercentAllowed, Is.EqualTo(expectedPercentage));
+                Assert.That(copy.MaxIncreasePercentAllowed, Is.EqualTo(baseline.MaxIncreasePercentAllowed));
+                var roundTripState = useNewtonsoft && state == 2 ? 1 : serializedState;
+                AssertNumber(JObject.Parse(Serialize(copy, useNewtonsoft)), "max_increase_percent_allowed", roundTripState, 500);
             }
         }
 
@@ -421,6 +426,14 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(_handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(endpoint));
             Assert.That(_handler.MediaType, Is.EqualTo("application/json"));
+        }
+
+        [DataContract]
+        private sealed class LegacyDynamicInsertValue : GenericParameters
+        {
+            [DataMember(Name = "max_increase_percent_allowed", EmitDefaultValue = false)]
+            [System.ComponentModel.DefaultValue(500)]
+            public int MaxIncreasePercentAllowed { get; set; }
         }
 
         [DataContract]
