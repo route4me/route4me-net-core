@@ -9,6 +9,12 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "activity-feed")
+            {
+                Environment.ExitCode = ActivityFeedExample.Run(args);
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
