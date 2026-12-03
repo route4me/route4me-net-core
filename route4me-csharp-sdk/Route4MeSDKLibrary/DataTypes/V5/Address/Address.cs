@@ -598,7 +598,6 @@ namespace Route4MeSDK.DataTypes.V5
         ///     ["Class A CDL", "Class B CDL", "Forklift", "Skid Steer Loader", "Independent Contractor"]
         /// </summary>
         [DataMember(Name = "tags", EmitDefaultValue = false)]
-        [DefaultValue(false)]
         public string[] Tags { get; set; }
     }
 }
