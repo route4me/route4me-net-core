@@ -15,6 +15,17 @@ namespace Route4MeSDK.DataTypes.V5
         /// </summary>
         [DataMember(Name = "data", EmitDefaultValue = false)]
         public VehicleLocationItem[] Data { get; set; }
+
+        internal static VehicleLocationResponse FromLocationData(VehicleLocationItem[] data)
+        {
+            // Match the inherited state produced by the original DataContract reader.
+            return new VehicleLocationResponse
+            {
+                Data = data,
+                ParametersCollection = null,
+                ConvertBooleansToInteger = false
+            };
+        }
     }
 
     /// <summary>
