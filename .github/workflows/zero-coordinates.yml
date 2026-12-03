@@ -28,6 +28,6 @@ jobs:
 
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/zero-coordinates.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
-          if ($tests.Count -ne 40 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
-            throw 'Expected all 40 offline coordinate cases to run and pass.'
+          if ($tests.Count -ne 42 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
+            throw 'Expected all 42 offline coordinate cases to run and pass.'
           }

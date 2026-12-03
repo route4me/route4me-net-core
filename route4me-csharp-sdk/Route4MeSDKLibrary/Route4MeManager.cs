@@ -92,7 +92,10 @@ namespace Route4MeSDK
         {
             optimizationParameters?.PrepareVehicleId();
 
-            using (var content = CreateOptimizationCoordinateContent(optimizationParameters))
+            if (!TryCreateOptimizationCoordinateContent(optimizationParameters, out var content, out errorString))
+                return null;
+
+            using (content)
             {
                 return GetJsonObjectFromAPI<DataObject>(optimizationParameters,
                     R4MEInfrastructureSettings.ApiHost,
@@ -122,12 +125,38 @@ namespace Route4MeSDK
         private async Task<Tuple<DataObject, string>> RunOptimizationWithCoordinateContentAsync(
             OptimizationParameters optimizationParameters)
         {
-            using (var content = CreateOptimizationCoordinateContent(optimizationParameters))
+            if (!TryCreateOptimizationCoordinateContent(optimizationParameters, out var content, out var errorString))
+                return new Tuple<DataObject, string>(null, errorString);
+
+            using (content)
             {
                 return await GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
                     R4MEInfrastructureSettings.ApiHost,
                     HttpMethodType.Post, content, false, true).ConfigureAwait(false);
             }
+        }
+
+        private static bool TryCreateOptimizationCoordinateContent(OptimizationParameters parameters,
+            out HttpContent content, out string errorString)
+        {
+            content = null;
+            errorString = null;
+            try
+            {
+                content = CreateOptimizationCoordinateContent(parameters);
+                return true;
+            }
+            catch (HttpListenerException e)
+            {
+                errorString = e.Message + " --- ";
+            }
+            catch (Exception e)
+            {
+                // Match the error result produced by the existing request helper.
+                errorString = e is AggregateException ? e.InnerException.Message : e.Message;
+            }
+
+            return false;
         }
 
         private static HttpContent CreateOptimizationCoordinateContent(OptimizationParameters parameters)
