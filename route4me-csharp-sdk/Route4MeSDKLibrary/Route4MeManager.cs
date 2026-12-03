@@ -5712,7 +5712,7 @@ namespace Route4MeSDK
         {
             if ((vehicleId?.Length ?? 0) != 32)
             {
-                return new Task<Tuple<VehicleV4Response, string>>(null, "The vehicle ID is not specified");
+                return Task.FromResult(new Tuple<VehicleV4Response, string>(null, "The vehicle ID is not specified"));
             }
 
             return GetJsonObjectFromAPIAsync<VehicleV4Response>(vehParams,
