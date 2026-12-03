@@ -83,15 +83,6 @@ namespace System.Net.Http
             }, cancellationToken);
         }
 
-        internal static async Task<HttpResponseMessage> PostWithTimeoutAsync(this HttpClient client, string requestUri,
-            HttpContent content)
-        {
-            using (var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5)))
-            {
-                return await client.PostAsync(requestUri, content, timeout.Token).ConfigureAwait(false);
-            }
-        }
-
         private static Uri CreateUri(string uri)
         {
             return string.IsNullOrEmpty(uri) ? null : new Uri(uri, UriKind.RelativeOrAbsolute);

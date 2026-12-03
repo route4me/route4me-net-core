@@ -6828,7 +6828,7 @@ namespace Route4MeSDK
                                 }
                                 else
                                 {
-                                    response = acquireHttpClientHolder.HttpClient.PostWithTimeoutAsync(uri.PathAndQuery, content);
+                                    response = acquireHttpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content);
                                 }
 
                                 // Wait for response
