@@ -11,10 +11,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
 
-using NUnit.Framework;
-
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+
+using NUnit.Framework;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
@@ -276,8 +276,13 @@ namespace Route4MeSDKUnitTest.Tests
         {
             var point = new VehicleTrackItem
             {
-                VehicleId = "fixture-vehicle", MemberId = 123, Latitude = 1.25,
-                Longitude = 2.5, Altitude = 30, Speed = 40, Timestamp = 4102444800L
+                VehicleId = "fixture-vehicle",
+                MemberId = 123,
+                Latitude = 1.25,
+                Longitude = 2.5,
+                Altitude = 30,
+                Speed = 40,
+                Timestamp = 4102444800L
             };
             var json = serializer == 0 ? R4MeUtils.SerializeObjectToJson(point) :
                 serializer == 1 ? R4MeUtils.SerializeObjectToJson(point, false) : JsonConvert.SerializeObject(point);
