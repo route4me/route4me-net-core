@@ -171,24 +171,25 @@ namespace Route4MeSDKLibrary.Managers
                     {
                         case HttpMethodType.Get:
                             {
-                                var httpResponse = await HttpResiliencePolicy.GetAsyncPolicy()
+                                using (var httpResponse = await HttpResiliencePolicy.GetAsyncPolicy()
                                     .ExecuteAsync(async () =>
                                         await httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery)
                                             .ConfigureAwait(false))
-                                    .ConfigureAwait(false);
-
-                                httpResponse.EnsureSuccessStatusCode();
-                                var response = await httpResponse.Content.ReadAsStreamAsync().ConfigureAwait(false);
-
-                                if (isString)
+                                    .ConfigureAwait(false))
                                 {
-                                    result = response.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = parseWithNewtonJson
-                                        ? response.ReadObjectNew<T>()
-                                        : response.ReadObject<T>();
+                                    httpResponse.EnsureSuccessStatusCode();
+                                    var response = await httpResponse.Content.ReadAsStreamAsync().ConfigureAwait(false);
+
+                                    if (isString)
+                                    {
+                                        result = response.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = parseWithNewtonJson
+                                            ? response.ReadObjectNew<T>()
+                                            : response.ReadObject<T>();
+                                    }
                                 }
                                 break;
                             }
@@ -453,28 +454,29 @@ namespace Route4MeSDKLibrary.Managers
                     {
                         case HttpMethodType.Get:
                             {
-                                var httpResponse = HttpResiliencePolicy.GetSyncPolicy()
+                                using (var httpResponse = HttpResiliencePolicy.GetSyncPolicy()
                                     .Execute(() =>
                                     {
                                         var task = httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery);
                                         task.Wait();
                                         return task.Result;
-                                    });
-
-                                httpResponse.EnsureSuccessStatusCode();
-                                var streamTask = httpResponse.Content.ReadAsStreamAsync();
-                                streamTask.Wait();
-                                var response = streamTask.Result;
-
-                                if (isString)
+                                    }))
                                 {
-                                    result = response.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = parseWithNewtonJson
-                                        ? response.ReadObjectNew<T>()
-                                        : response.ReadObject<T>();
+                                    httpResponse.EnsureSuccessStatusCode();
+                                    var streamTask = httpResponse.Content.ReadAsStreamAsync();
+                                    streamTask.Wait();
+                                    var response = streamTask.Result;
+
+                                    if (isString)
+                                    {
+                                        result = response.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = parseWithNewtonJson
+                                            ? response.ReadObjectNew<T>()
+                                            : response.ReadObject<T>();
+                                    }
                                 }
                                 break;
                             }

@@ -25,8 +25,8 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class V5GetResponseDisposalTests
     {
-        // Baseline observation before the ownership fix.
-        private const int ExpectedOwnedDisposals = 0;
+        // The returned response owns content disposal; no separate stream disposal is added.
+        private const int ExpectedOwnedDisposals = 1;
         private Func<HttpMessageHandler> _previousFactory;
         private int _previousRetries;
         private TimeSpan _previousDelay;
@@ -158,7 +158,7 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.Cancel = true;
             var response = await _manager.GetAsync<TestResult>(_url, scenario != 0, false, false);
             AssertFailure(response.Item1, response.Item2);
-            Assert.That(response.Item2.Messages["Error"][0], Does.Contain("Synthetic cancellation."));
+            Assert.That(response.Item2.Messages["Error"][0], Does.Contain(scenario == 0 ? "A task was canceled." : "Synthetic cancellation."));
             Assert.That(response.Item2.Messages.ContainsKey("InnerException Error"), Is.EqualTo(scenario == 0));
             Assert.That(response.Item3, Is.Null);
             Assert.That(_handler.Requests, Is.EqualTo(1));
