@@ -25,7 +25,7 @@ namespace Route4MeSDKUnitTest.Tests
 {
     [TestFixture]
     [NonParallelizable]
-    public class DeleteScheduleTests
+    public partial class DeleteScheduleTests
     {
         private readonly string _origin = new Uri(R4MEInfrastructureSettingsV5.Schedules).GetLeftPart(UriPartial.Authority);
         private Func<HttpMessageHandler> _previousFactory;

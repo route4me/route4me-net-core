@@ -15,6 +15,12 @@ namespace Route4MeSDKTest
                 return;
             }
 
+            if (args.Length > 0 && args[0] == "delete-schedule")
+            {
+                Environment.ExitCode = DeleteScheduleExample.Run(args);
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
