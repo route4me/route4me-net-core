@@ -1,0 +1,48 @@
+name: Route table configuration
+
+on:
+  pull_request:
+    paths:
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/ReadRouteTableConfiguration.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RouteTableConfigReadTests.cs'
+      - '.github/workflows/route-table-config.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteTableConfigReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteDataTableConfigResponse.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  route-table-config:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile the documented example
+        shell: pwsh
+        run: |
+          $guide = Get-Content -Raw 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Routes/ReadRouteTableConfiguration.md'
+          $blocks = [regex]::Matches($guide, '(?ms)^```csharp\r?\n(.*?)\r?\n```\r?$')
+          if ($blocks.Count -ne 1) { throw 'Expected one C# example.' }
+          $dir = Join-Path $env:RUNNER_TEMP 'RouteTableConfigExample'
+          dotnet new console --framework net10.0 --no-restore --output $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.File]::WriteAllText((Join-Path $dir 'Program.cs'), $blocks[0].Groups[1].Value)
+          $project = Join-Path $dir 'RouteTableConfigExample.csproj'
+          dotnet add $project reference route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify route table configuration with an in-memory handler
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~RouteTableConfigReadTests --logger 'trx;LogFileName=route-table-config.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/route-table-config.trx
+          $tests = @($trx.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 26 -or @($tests | Where-Object outcome -ne 'Passed').Count -gt 0) { throw 'Expected 26 passing cases.' }
