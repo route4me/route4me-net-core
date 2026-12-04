@@ -38,6 +38,10 @@ jobs:
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/tracking-history-export.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
           $expected = @(
+            'PublicAsyncExportAcceptsAsyncOnlyResponseStreams(0)',
+            'PublicAsyncExportAcceptsAsyncOnlyResponseStreams(1)',
+            'AsyncFileReaderNeverUsesSynchronousReads(0)',
+            'AsyncFileReaderNeverUsesSynchronousReads(1)',
             'FileBytesAreReturnedWithoutDecoding(0)',
             'FileBytesAreReturnedWithoutDecoding(1)',
             'FileBytesAreReturnedWithoutDecoding(2)',
@@ -114,7 +118,7 @@ jobs:
             'InvalidExampleArgumentsSendNoRequest(8)',
             'InvalidExampleArgumentsSendNoRequest(9)'
           )
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all 75 tracking-history export cases.' }
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 79 tracking-history export cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

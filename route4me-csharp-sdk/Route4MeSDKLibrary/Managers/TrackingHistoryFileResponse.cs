@@ -1,4 +1,5 @@
 using System.IO;
+using System.Threading.Tasks;
 
 namespace Route4MeSDKLibrary.Managers
 {
@@ -12,6 +13,15 @@ namespace Route4MeSDKLibrary.Managers
             using (var content = new MemoryStream())
             {
                 stream.CopyTo(content);
+                return new TrackingHistoryFileResponse { Content = content.ToArray() };
+            }
+        }
+
+        internal static async Task<TrackingHistoryFileResponse> ReadAsync(Stream stream)
+        {
+            using (var content = new MemoryStream())
+            {
+                await stream.CopyToAsync(content).ConfigureAwait(false);
                 return new TrackingHistoryFileResponse { Content = content.ToArray() };
             }
         }
