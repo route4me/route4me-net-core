@@ -8,6 +8,17 @@ namespace Route4MeSDK.QueryTypes
     /// <seealso cref="Route4MeSDK.QueryTypes.GenericParameters" />
     public sealed class AddressBookParameters : GenericParameters
     {
+        internal AddressBookParameters ForLocationLookup()
+        {
+            var addressId = AddressId;
+            if (addressId == null || addressId.Contains(",")) return this;
+
+            // Preserve all query fields; lookup serialization only reads the shared custom collection.
+            var request = (AddressBookParameters)MemberwiseClone();
+            request.AddressId = addressId + "," + addressId;
+            return request;
+        }
+
         /// <summary>
         ///     Unique ID of an address book contact.
         ///     <remarks>
