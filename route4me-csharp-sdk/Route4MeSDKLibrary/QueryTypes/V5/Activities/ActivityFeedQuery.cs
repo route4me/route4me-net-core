@@ -17,7 +17,7 @@ namespace Route4MeSDKLibrary.QueryTypes.V5.Activities
         public string ActivityType { get; set; }
 
         /// <summary>Member ID filter.</summary>
-        public long? MemberId { get; set; }
+        public decimal? MemberId { get; set; }
 
         /// <summary>Whether to include team activities.</summary>
         public bool? Team { get; set; }
@@ -29,10 +29,10 @@ namespace Route4MeSDKLibrary.QueryTypes.V5.Activities
         public decimal? End { get; set; }
 
         /// <summary>Number of records to request.</summary>
-        public int? Limit { get; set; }
+        public decimal? Limit { get; set; }
 
         /// <summary>Starting record offset.</summary>
-        public int? Offset { get; set; }
+        public decimal? Offset { get; set; }
 
         internal static GenericParameters ToParameters(ActivityFeedQuery query)
         {

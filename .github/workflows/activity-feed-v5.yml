@@ -47,3 +47,21 @@ jobs:
           [xml]$trx = Get-Content -Raw TestResults/activity-feed.trx
           $cases = @($trx.TestRun.Results.UnitTestResult)
           if ($cases.Count -ne 24 -or @($cases | Where-Object outcome -ne 'Passed').Count) { throw 'Expected 24 passing activity feed cases.' }
+
+  activity-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline activity quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
