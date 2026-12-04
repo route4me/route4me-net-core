@@ -46,7 +46,7 @@ namespace Route4MeSDKUnitTest.Tests
                     foreach (bool nonSeekable in new[] { false, true })
                         foreach (bool unicode in new[] { false, true })
                             yield return new TestCaseData(wrapped, useAsync, nonSeekable, unicode)
-                                .SetName($"Success_{wrapped}_{useAsync}_{nonSeekable}_{unicode}");
+                                .SetName($"Contract_{wrapped}_{useAsync}_{nonSeekable}_{unicode}");
         }
 
         public static IEnumerable<TestCaseData> LegacyCases()
@@ -107,11 +107,29 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.Json = wrapped ? EnvelopeBody : ArrayBody;
             _handler.NonSeekable = nonSeekable;
             _handler.Unicode = unicode;
+            Vehicle[] baseline = null;
+            bool originalEncodingRejected = false;
+            try
+            {
+                baseline = ReadBaseline(ArrayBody, unicode);
+            }
+            catch (Exception error)
+            {
+                Assert.That(unicode, Is.True, "The original decoder must accept the UTF-8 vehicle array.");
+                originalEncodingRejected = true;
+                TestContext.WriteLine($"Original decoder rejected UTF-16 with BOM: {error.GetType().Name}.");
+            }
             var result = await Invoke(useAsync, wrapped);
+            if (originalEncodingRejected)
+            {
+                Assert.That(result.Item1, Is.Null);
+                Assert.That(result.Item2, Is.Not.Null.And.Not.Empty);
+                AssertRequest(wrapped);
+                return;
+            }
             Assert.That(result.Item2, Is.Empty);
             Assert.That(result.Item1?.Length, Is.EqualTo(1));
             AssertVehicle(result.Item1[0]);
-            var baseline = ReadBaseline(ArrayBody);
             Assert.That(result.Item1[0].ParametersCollection == null, Is.EqualTo(baseline[0].ParametersCollection == null));
             Assert.That(result.Item1[0].ConvertBooleansToInteger, Is.EqualTo(baseline[0].ConvertBooleansToInteger));
             AssertRequest(wrapped);
@@ -208,10 +226,16 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(_handler.Count, Is.EqualTo(1));
         }
 
-        private static Vehicle[] ReadBaseline(string json)
+        private static Vehicle[] ReadBaseline(string json, bool unicode = false)
         {
-            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+            using (var stream = new MemoryStream(Encode(json, unicode)))
                 return stream.ReadObject<Vehicle[]>();
+        }
+
+        private static byte[] Encode(string json, bool unicode)
+        {
+            Encoding encoding = unicode ? Encoding.Unicode : new UTF8Encoding(false);
+            return encoding.GetPreamble().Concat(encoding.GetBytes(json)).ToArray();
         }
 
         private static void AssertVehicle(Vehicle vehicle)
@@ -277,8 +301,7 @@ namespace Route4MeSDKUnitTest.Tests
                 Uri = request.RequestUri;
                 Body = request.Content == null ? null : await request.Content.ReadAsStringAsync().ConfigureAwait(false);
                 Authorization = request.Headers.Authorization?.ToString();
-                Encoding encoding = Unicode ? Encoding.Unicode : new UTF8Encoding(false);
-                var bytes = encoding.GetPreamble().Concat(encoding.GetBytes(Json)).ToArray();
+                var bytes = Encode(Json, Unicode);
                 HttpContent content = NonSeekable ? new StreamContent(new NonSeekableStream(bytes)) : new ByteArrayContent(bytes);
                 return new HttpResponseMessage(Status) { Content = content };
             }

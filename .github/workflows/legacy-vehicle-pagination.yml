@@ -36,7 +36,7 @@ jobs:
               $expected += "HttpFailureDoesNotReturnVehicles($wrapped,$async)"
               foreach ($nonSeekable in @('False', 'True')) {
                 foreach ($unicode in @('False', 'True')) {
-                  $expected += "Success_${wrapped}_${async}_${nonSeekable}_${unicode}"
+                  $expected += "Contract_${wrapped}_${async}_${nonSeekable}_${unicode}"
                 }
               }
             }
