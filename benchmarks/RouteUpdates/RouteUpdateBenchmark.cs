@@ -8,7 +8,7 @@ using Route4MeSDK.DataTypes;
 namespace Route4Me.RouteUpdateBenchmarks
 {
     public enum EditBatch { Single, Quarter }
-    public enum MatchPattern { ById, Missing, Fallback, IdBeforeText, DuplicateId, RepeatedText, NullId, CaseMismatch }
+    public enum MatchPattern { ById, Missing, Fallback, IdBeforeText, DuplicateId, RepeatedText, NullId, NullText, CaseMismatch }
 
     [MemoryDiagnoser]
     [SimpleJob(RunStrategy.Throughput, launchCount: 2, warmupCount: 3, iterationCount: 8)]

@@ -28,7 +28,14 @@ namespace Route4Me.RouteUpdateBenchmarks
             var stops = Enumerable.Range(0, size).Select(i => Stop(1000 + i, $"stop-{i}", "original")).ToArray();
             if (pattern == MatchPattern.RepeatedText) stops[size - 1].AddressString = stops[0].AddressString;
             if (pattern == MatchPattern.NullId) stops[size - 1].RouteDestinationId = null;
-            _expected = (Address[])stops.Clone();
+            if (pattern == MatchPattern.NullText)
+            {
+                stops[0].AddressString = string.Empty;
+                stops[1].AddressString = null;
+                stops[size - 1].AddressString = null;
+            }
+            // Independent expected values must survive a change that mutates caller-owned address objects.
+            _expected = stops.Select(stop => Stop(stop.RouteDestinationId, stop.AddressString, stop.Alias)).ToArray();
             var original = new List<Address>(stops);
             var edits = new List<Address>();
             var count = batch == EditBatch.Single ? 1 : size / 4;
@@ -64,6 +71,13 @@ namespace Route4Me.RouteUpdateBenchmarks
                         name = stops[0].AddressString;
                         alias = $"edit-{i}";
                         break;
+                    case MatchPattern.NullText:
+                        // Null falls back to the first null address string. The earlier empty string is distinct.
+                        target = 1;
+                        id = 9000 + i;
+                        name = null;
+                        alias = $"edit-{i}";
+                        break;
                     case MatchPattern.RepeatedText:
                         // Each different missing ID falls back to the first of two equal texts.
                         // The later lookup must see the result installed by the previous write.
@@ -85,7 +99,7 @@ namespace Route4Me.RouteUpdateBenchmarks
                     if (previous.RouteDestinationId != id) body["route_destination_id"] = id;
                     if (previous.AddressString != name) body["address"] = name;
                     _writes.Add(new ExpectedWrite(edit, body));
-                    _expected[target] = edit;
+                    _expected[target] = Stop(id, name, alias);
                 }
             }
 

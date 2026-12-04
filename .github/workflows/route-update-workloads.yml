@@ -35,6 +35,6 @@ jobs:
         run: |
           $output = dotnet run --no-build --configuration Release --project benchmarks/RouteUpdates/RouteUpdates.Benchmarks.csproj -- --verify
           if ($LASTEXITCODE -ne 0) { $output; exit $LASTEXITCODE }
-          $expected = 'Verified 192 public route updates and their request sequences.'
+          $expected = 'Verified 216 public route updates and their request sequences.'
           if (@($output | Where-Object { $_ -eq $expected }).Count -ne 1) { throw 'Missing exact functional verification result.' }
           $output
