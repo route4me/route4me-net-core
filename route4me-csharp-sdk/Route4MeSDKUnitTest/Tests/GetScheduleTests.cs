@@ -359,6 +359,23 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(Serialize(actual.Item1), Is.EqualTo(Serialize(baseline.Item1)));
             Assert.That(Serialize(actual.Item2), Is.EqualTo(Serialize(baseline.Item2)));
         }
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void SdkSerializersPreserveRequestWireOutput(int scenario)
+        {
+            _handler.Json = scenario < 2
+                ? "{\"data\":[{\"name\":\"private-name\",\"schedule\":\"private-text\"}]}"
+                : "{\"data\":[{\"name\":\"private-name\",\"schedule\":[false,0,{\"enabled\":true}]}]}";
+            var model = Read(false).Item1.Data[0];
+            var expected = new JObject { ["name"] = "private-name" };
+            if (scenario >= 2) expected["schedule"] = new JArray(false, 0, new JObject { ["enabled"] = true });
+            var actual = scenario % 2 == 0
+                ? R4MeUtils.SerializeObjectToJson(model, (string[])null)
+                : R4MeUtils.SerializeObjectToJson(model);
+            Assert.That(JToken.DeepEquals(JObject.Parse(actual), expected), Is.True, actual);
+        }
         private void AssertString(bool asyncMode, string text)
         {
             _handler.Json = new JObject { ["data"] = new JArray(new JObject { ["schedule"] = text, ["schedule_uid"] = ScheduleId }) }.ToString(Formatting.None);

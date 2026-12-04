@@ -41,12 +41,12 @@ jobs:
           $expected = @('ReadOnlyTextDoesNotChangeOutboundMetadata', 'ExampleHelpNeedsNoKey', 'ExampleMissingKeySendsNoRequest')
           foreach ($method in @('DocumentedStringIsPreserved', 'EmptyStringIsPreserved', 'DateLookingStringIsPreserved', 'LegacyArrayMatchesOriginalReader', 'OtherEndpointKeepsOriginalReader', 'InnerTextIsNotReinterpreted', 'ExampleDoesNotPrintHttpErrors', 'MixedRepresentationsRemainIndependent')) { $expected += "${method}(False)", "${method}(True)" }
           foreach ($scenario in 0..15) { $expected += "AbsentDataMatchesOriginalReader($scenario)", "RejectedBodyPreservesError($scenario)" }
-          foreach ($scenario in 0..3) { $expected += "HttpFailuresRetainErrors($scenario)" }
+          foreach ($scenario in 0..3) { $expected += "HttpFailuresRetainErrors($scenario)", "SdkSerializersPreserveRequestWireOutput($scenario)" }
           foreach ($scenario in 0..7) { $expected += "RepeatedScheduleFieldsKeepLastValue($scenario)", "EmptyAndBooleanBodiesMatchOriginalReader($scenario)" }
           foreach ($scenario in 0..3) { $expected += "ExampleReportsOnlyCounts($scenario)" }
           foreach ($shape in 0..4) { $expected += "ExampleDistinguishesAbsentAndEmptyData($shape)" }
           foreach ($scenario in 0..9) { $expected += "ExampleRejectsAmbiguousInput($scenario)" }
-          if ($tests.Count -ne 90 -or $expected.Count -ne 90) { throw 'Expected ninety get schedule cases.' }
+          if ($tests.Count -ne 94 -or $expected.Count -ne 94) { throw 'Expected ninety-four get schedule cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
