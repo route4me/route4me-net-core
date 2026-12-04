@@ -33,11 +33,12 @@ jobs:
           [xml]$trx = Get-Content -Raw TestResults/whole-route-update.trx
           $tests = @($trx.TestRun.Results.UnitTestResult)
           $expected = @('SyncCombinedChangesSetDepot', 'AsyncCombinedChangesSetDepot', 'SyncCombinedChangesClearDepot', 'AsyncCombinedChangesClearDepot', 'SyncSequenceOnlyRemainsSparse', 'AsyncSequenceOnlyRemainsSparse', 'SyncDepotOnlyRemainsSparse', 'AsyncDepotOnlyRemainsSparse', 'SyncUnchangedRouteSendsNoRequest', 'AsyncUnchangedRouteSendsNoRequest')
-          foreach ($method in @('MetadataOnlyUpdatesDoNotSendAddresses', 'MissingOrEmptyUnchangedCollectionsSendNoRequest', 'FailedMetadataWritesDoNotReturnSuccess')) { foreach ($scenario in 0..7) { $expected += "${method}($scenario)" } }
+          foreach ($method in @('MissingOrEmptyUnchangedCollectionsSendNoRequest', 'FailedMetadataWritesDoNotReturnSuccess')) { foreach ($scenario in 0..7) { $expected += "${method}($scenario)" } }
           foreach ($method in @('MissingResponseSnapshotStopsFurtherWrites', 'FailedAddressWritePreservesErrorAndStopsNotes')) { foreach ($scenario in 0..5) { $expected += "${method}($scenario)" } }
           foreach ($scenario in 0..3) { $expected += "MissingRouteInputsReturnErrors($scenario)" }
-          foreach ($method in @('RequestedAddressChangesRequireASnapshot', 'SuccessfulAddressWritesRetainSequenceAndDepot', 'ExistingDuplicateRemovalIsPreserved')) { $expected += "${method}(False)", "${method}(True)" }
-          if ($tests.Count -ne 56 -or $expected.Count -ne 56) { throw 'Expected fifty-six whole route cases, including ten original depot controls.' }
+          foreach ($method in @('RequestedAddressChangesRequireASnapshot', 'SuccessfulAddressWritesRetainSequenceAndDepot', 'ExistingDuplicateRemovalIsPreserved', 'EmptySnapshotKeepsExistingNoMatchBehavior', 'EmptyRequestedCollectionDoesNotDeleteExistingAddresses')) { $expected += "${method}(False)", "${method}(True)" }
+          foreach ($scenario in 0..15) { $expected += "MetadataOnlyUpdatesDoNotSendAddresses($scenario)" }
+          if ($tests.Count -ne 68 -or $expected.Count -ne 68) { throw 'Expected sixty-eight whole route cases, including ten original depot controls.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) { throw "Expected $name exactly once and passing." }
           }
