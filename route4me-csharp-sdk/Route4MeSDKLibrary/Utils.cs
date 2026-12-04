@@ -20,6 +20,7 @@ using Route4MeSDK.DataTypes.V5;
 
 using Route4MeSDKLibrary.DataTypes;
 using Route4MeSDKLibrary.DataTypes.V5.Orders;
+using Route4MeSDKLibrary.Managers;
 
 using ReadOnlyAttribute = Route4MeSDK.DataTypes.ReadOnlyAttribute;
 
@@ -44,6 +45,9 @@ namespace Route4MeSDK
         /// </summary>
         public static T ReadObject<T>(this Stream stream)
         {
+            if (typeof(T) == typeof(LegacyVehicleListReadResponse))
+                return (T)(object)LegacyVehicleListReadResponse.Read(stream);
+
             var settings = new DataContractJsonSerializerSettings
             {
                 UseSimpleDictionaryFormat = true
