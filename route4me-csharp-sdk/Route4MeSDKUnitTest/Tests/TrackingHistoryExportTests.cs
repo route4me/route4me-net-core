@@ -129,9 +129,18 @@ namespace Route4MeSDKUnitTest.Tests
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(scenario < 2 ? "en-US" : "ar-SA");
                 var request = new TrackingHistoryExportQuery
                 {
-                    DeviceId = "device +&東京", MemberId = 9007199254740993L, Format = "xml", TimePeriod = "custom",
-                    LastPosition = false, StartDate = 0, EndDate = 4102444800L, ShowCd = true, ShowMmd = false,
-                    RouteId = "route /?&=", Download = true, TimeZone = "Etc/GMT+1"
+                    DeviceId = "device +&東京",
+                    MemberId = 9007199254740993L,
+                    Format = "xml",
+                    TimePeriod = "custom",
+                    LastPosition = false,
+                    StartDate = 0,
+                    EndDate = 4102444800L,
+                    ShowCd = true,
+                    ShowMmd = false,
+                    RouteId = "route /?&=",
+                    Download = true,
+                    TimeZone = "Etc/GMT+1"
                 };
                 var response = await Read(scenario % 2 != 0, request);
                 Assert.That(response.Item2, Is.Null);
