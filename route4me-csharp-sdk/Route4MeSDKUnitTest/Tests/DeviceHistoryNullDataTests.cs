@@ -119,20 +119,32 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.Body = body;
             var manager = new Route4MeManager("fixture");
             var parameters = new GPSParameters { RouteId = "route-id" };
-            if (asynchronous) return await manager.GetDeviceLocationHistoryAsync(parameters);
-            var history = manager.GetDeviceLocationHistory(parameters, out var error);
-            return Tuple.Create(history, error);
+            Tuple<DeviceLocationHistoryResponse, string> result;
+            if (asynchronous)
+            {
+                result = await manager.GetDeviceLocationHistoryAsync(parameters);
+            }
+            else
+            {
+                var history = manager.GetDeviceLocationHistory(parameters, out var error);
+                result = Tuple.Create(history, error);
+            }
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
+            Assert.That(_handler.Path, Is.EqualTo("/api/track/get_device_location.php"));
+            return result;
         }
 
         private sealed class HistoryHandler : HttpMessageHandler
         {
             public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
             public string Body { get; set; }
+            public HttpMethod Method { get; private set; }
+            public string Path { get; private set; }
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
-                Assert.That(request.Method, Is.EqualTo(HttpMethod.Get));
-                Assert.That(request.RequestUri.AbsolutePath, Is.EqualTo("/api/track/get_device_location.php"));
+                Method = request.Method;
+                Path = request.RequestUri.AbsolutePath;
                 return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body) });
             }
         }
