@@ -1,0 +1,49 @@
+name: Custom note type definitions
+
+on:
+  pull_request:
+    paths:
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Notes/CustomNoteTypeDefinitions.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/CustomNoteTypeDefinitionTests.cs'
+      - '.github/workflows/custom-note-type-definitions.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/NotesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Notes/**'
+
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Internal/Requests/AddCustomNoteTypeRequest.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  custom-note-type-definitions:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile the documented example
+        shell: pwsh
+        run: |
+          $guide = Get-Content -Raw 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Notes/CustomNoteTypeDefinitions.md'
+          $blocks = [regex]::Matches($guide, '(?ms)^```csharp\r?\n(.*?)\r?\n```\r?$')
+          if ($blocks.Count -ne 1) { throw 'Expected one C# example.' }
+          $dir = Join-Path $env:RUNNER_TEMP 'CustomNoteTypeExample'
+          dotnet new console --framework net10.0 --no-restore --output $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.File]::WriteAllText((Join-Path $dir 'Program.cs'), $blocks[0].Groups[1].Value)
+          $project = Join-Path $dir 'CustomNoteTypeExample.csproj'
+          dotnet add $project reference route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify custom note type definitions with an in-memory handler
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~CustomNoteTypeDefinitionTests --logger 'trx;LogFileName=custom-notes.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/custom-notes.trx
+          $tests = @($trx.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 12 -or @($tests | Where-Object outcome -ne 'Passed').Count -gt 0) { throw 'Expected twelve passing cases.' }
