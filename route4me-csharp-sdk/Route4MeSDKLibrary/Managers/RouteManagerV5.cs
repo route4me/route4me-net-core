@@ -527,7 +527,11 @@ namespace Route4MeSDKLibrary.Managers
                 breaks,
                 R4MEInfrastructureSettingsV5.RouteBreaks,
                 HttpMethodType.Post,
-                out resultResponse);
+                null,
+                false,
+                false,
+                out resultResponse,
+                serializeBodyWithNewtonJson: breaks?.ExplicitlyKeepsExistingBreaks == true);
         }
 
         /// <summary>
@@ -544,7 +548,8 @@ namespace Route4MeSDKLibrary.Managers
                 HttpMethodType.Post,
                 null,
                 false,
-                false);
+                false,
+                serializeBodyWithNewtonJson: breaks?.ExplicitlyKeepsExistingBreaks == true);
         }
 
         /// <summary>
