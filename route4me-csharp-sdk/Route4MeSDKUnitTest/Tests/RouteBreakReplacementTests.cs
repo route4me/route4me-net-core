@@ -111,6 +111,31 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task KeepingBreaksPreservesNullAndEmptyNestedValues(bool asynchronous)
+        {
+            var manager = new RouteManagerV5("fixture");
+            var breaks = new RouteBreaks
+            {
+                ReplaceExistingBreaks = false,
+                RouteId = new string[0],
+                Breaks = new[] { new RouteBreak(), new RouteBreak { Type = "", Params = new int[0] }, null }
+            };
+            if (asynchronous)
+            {
+                var result = await manager.InsertRouteBreaksAsync(breaks);
+                Assert.That(result.Item2, Is.Null);
+            }
+            else
+            {
+                manager.InsertRouteBreaks(breaks, out var error);
+                Assert.That(error, Is.Null);
+            }
+            var expected = JObject.Parse("{\"route_id\":[],\"breaks\":[{},{\"type\":\"\",\"params\":[]},null],\"replace_existing_breaks\":false}");
+            Assert.That(JToken.DeepEquals(_handler.Body, expected), Is.True);
+        }
+
         [TestCase(null)]
         [TestCase(false)]
         [TestCase(true)]
