@@ -439,42 +439,44 @@ namespace Route4MeSDKLibrary.Managers
         {
             var genericParameters = new GenericParameters();
 
-            var result = GetJsonObjectFromAPI<RouteDataTableConfigResponse>(genericParameters,
+            var result = GetJsonObjectFromAPI<RouteTableConfigReadResponse>(genericParameters,
                 R4MEInfrastructureSettingsV5.RoutesDatatableConfig,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            return result?.Value;
         }
 
-        public Task<Tuple<RouteDataTableConfigResponse, ResultResponse>> GetRouteDataTableConfigAsync()
+        public async Task<Tuple<RouteDataTableConfigResponse, ResultResponse>> GetRouteDataTableConfigAsync()
         {
             var genericParameters = new GenericParameters();
 
-            return GetJsonObjectFromAPIAsync<RouteDataTableConfigResponse>(genericParameters,
+            var result = await GetJsonObjectFromAPIAsync<RouteTableConfigReadResponse>(genericParameters,
                 R4MEInfrastructureSettingsV5.RoutesDatatableConfig,
-                HttpMethodType.Get);
+                HttpMethodType.Get).ConfigureAwait(false);
+            return Tuple.Create(result.Item1?.Value, result.Item2);
         }
 
         public RouteDataTableConfigResponse GetRouteDataTableFallbackConfig(out ResultResponse resultResponse)
         {
             var genericParameters = new GenericParameters();
 
-            var result = GetJsonObjectFromAPI<RouteDataTableConfigResponse>(genericParameters,
+            var result = GetJsonObjectFromAPI<RouteTableConfigReadResponse>(genericParameters,
                 R4MEInfrastructureSettingsV5.RoutesDatatableConfigFallback,
                 HttpMethodType.Get,
                 out resultResponse);
 
-            return result;
+            return result?.Value;
         }
 
-        public Task<Tuple<RouteDataTableConfigResponse, ResultResponse>> GetRouteDataTableFallbackConfigAsync()
+        public async Task<Tuple<RouteDataTableConfigResponse, ResultResponse>> GetRouteDataTableFallbackConfigAsync()
         {
             var genericParameters = new GenericParameters();
 
-            return GetJsonObjectFromAPIAsync<RouteDataTableConfigResponse>(genericParameters,
+            var result = await GetJsonObjectFromAPIAsync<RouteTableConfigReadResponse>(genericParameters,
                 R4MEInfrastructureSettingsV5.RoutesDatatableConfigFallback,
-                HttpMethodType.Get);
+                HttpMethodType.Get).ConfigureAwait(false);
+            return Tuple.Create(result.Item1?.Value, result.Item2);
         }
 
         /// <summary>
