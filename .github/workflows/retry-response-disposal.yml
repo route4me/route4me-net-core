@@ -37,11 +37,12 @@ jobs:
             PublicCallbackFailurePreservesError = 2
             PublicParseFailurePreservesErrorAndFinalResponse = 2
             ExceptionRetriesKeepTheirExceptionContextAndFinalResult = 4
+            PolicyFinalResponseRemainsReadableAndUndisposed = 4
             CancellationAfterCallbackKeepsCancellation = 2
             CircuitOpeningPreservesCallbacksAndError = 2
             CleanupFailureDoesNotReplaceRetryOrCallbackOutcome = 4
           }
-          if ($tests.Count -ne 36) { throw 'Expected all 36 retry response ownership and compatibility cases.' }
+          if ($tests.Count -ne 40) { throw 'Expected all 40 retry response ownership and compatibility cases.' }
           foreach ($method in $cases.Keys) {
             foreach ($scenario in 0..($cases[$method] - 1)) {
               $name = "$method($scenario)"

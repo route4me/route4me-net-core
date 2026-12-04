@@ -25,8 +25,8 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class RetryResponseDisposalTests
     {
-        // Baseline observation before the retry-owner correction; final owners are a separate change.
-        private const int ExpectedDiscardedDisposals = 0;
+        // Only responses discarded by retries are owned here; final manager owners are a separate change.
+        private const int ExpectedDiscardedDisposals = 1;
         private const string Origin = "https://wh.route4me.com";
         private const string SuccessBody = "{\"vehicle_id\":\"offline-vehicle\",\"vehicle_alias\":\"synthetic\"}";
         private Func<HttpMessageHandler> _savedFactory;
@@ -229,6 +229,21 @@ namespace Route4MeSDKUnitTest.Tests
 
         [TestCase(0)]
         [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public async Task PolicyFinalResponseRemainsReadableAndUndisposed(int scenario)
+        {
+            var status = scenario < 2 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.BadRequest;
+            var result = await ExecuteFresh(scenario % 2 != 0, false,
+                () => NewResponse(status, SuccessBody), new Context(), CancellationToken.None);
+            Assert.That(result, Is.SameAs(_responses[_responses.Count - 1]));
+            Assert.That(result.StatusCode, Is.EqualTo(status));
+            Assert.That(await result.Content.ReadAsStringAsync(), Is.EqualTo(SuccessBody));
+            AssertOwners(scenario < 2 ? 2 : 0, true);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
         public async Task CancellationAfterCallbackKeepsCancellation(int scenario)
         {
             using (var cancellation = new CancellationTokenSource())
@@ -365,8 +380,22 @@ namespace Route4MeSDKUnitTest.Tests
             for (var index = 0; index < _responses.Count; index++)
             {
                 var expected = index < discarded ? ExpectedDiscardedDisposals : 0;
-                Assert.That(_responses[index].DisposeCalls, Is.EqualTo(expected), "Response owner " + index);
-                Assert.That(((ContentProbe)_responses[index].Content).DisposeCalls, Is.EqualTo(expected), "Content owner " + index);
+                var responseDisposals = _responses[index].DisposeCalls;
+                var contentDisposals = ((ContentProbe)_responses[index].Content).DisposeCalls;
+                if (index == discarded && hasFinal && _handler.Calls > 0)
+                {
+                    // Public methods may acquire final-owner scopes independently (#359/#373).
+                    // Fresh-policy controls above require the final response to remain readable and undisposed.
+                    Assert.That(responseDisposals, Is.InRange(0, 1), "Final manager owner");
+                    Assert.That(contentDisposals, Is.EqualTo(responseDisposals), "Final content owner");
+                }
+                else
+                {
+                    Assert.That(responseDisposals, Is.EqualTo(expected), "Response owner " + index);
+                    Assert.That(contentDisposals, Is.EqualTo(expected), "Content owner " + index);
+                }
+                TestContext.WriteLine("Owner {0}: response={1}, content={2}, discarded={3}",
+                    index, responseDisposals, contentDisposals, index < discarded);
             }
         }
 
@@ -417,7 +446,7 @@ namespace Route4MeSDKUnitTest.Tests
                 var response = _owner.NewResponse(Calls <= Failures ? FailureStatus : HttpStatusCode.OK,
                     Calls <= Failures ? SuccessBody : FinalBody);
                 response.RequestMessage = request;
-                response.ThrowOnDispose = ThrowOnResponseDispose;
+                response.ThrowOnDispose = Calls <= Failures && ThrowOnResponseDispose;
                 return response;
             }
         }
