@@ -17,7 +17,7 @@ namespace Route4MeSDKLibrary.Managers
         {
             XElement root;
             using (var reader = JsonReaderWriterFactory.CreateJsonReader(stream, XmlDictionaryReaderQuotas.Max))
-                root = XElement.Load(reader, LoadOptions.PreserveWhitespace);
+                root = ReadSections(reader);
 
             var capabilities = UseModelName(root, "api_capabilities", nameof(RouteDataTableConfigResponse.ApiCapabilities));
             if (capabilities != null)
@@ -37,12 +37,41 @@ namespace Route4MeSDKLibrary.Managers
                 UseModelName(preferences, "simple_pagination", nameof(ApiPreferencesCls.SimplePagination));
             }
 
-            var serializer = new DataContractJsonSerializer(typeof(RouteDataTableConfigResponse));
+            var serializer = new DataContractJsonSerializer(typeof(RouteDataTableConfigResponse),
+                new DataContractJsonSerializerSettings { UseSimpleDictionaryFormat = true });
             using (var reader = root.CreateReader())
             {
                 var value = (RouteDataTableConfigResponse)serializer.ReadObject(reader);
                 return value == null ? null : new RouteTableConfigReadResponse { Value = value };
             }
+        }
+
+        private static XElement ReadSections(XmlDictionaryReader reader)
+        {
+            reader.MoveToContent();
+            if (reader.GetAttribute("type") != "object") return (XElement)XNode.ReadFrom(reader);
+
+            var root = new XElement("root", new XAttribute("type", "object"));
+            bool empty = reader.IsEmptyElement;
+            reader.ReadStartElement();
+            if (empty) return root;
+
+            while (reader.MoveToContent() == XmlNodeType.Element)
+            {
+                switch (reader.LocalName)
+                {
+                    case "api_capabilities":
+                    case "api_preferences":
+                    case nameof(RouteDataTableConfigResponse.ApiCapabilities):
+                    case nameof(RouteDataTableConfigResponse.ApiPreferences):
+                        root.Add(XNode.ReadFrom(reader));
+                        break;
+                    default:
+                        reader.Skip();
+                        break;
+                }
+            }
+            return root;
         }
 
         private static XElement UseModelName(XElement parent, string wireName, string modelName)

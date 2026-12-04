@@ -11,9 +11,9 @@ using System.Threading.Tasks;
 using NUnit.Framework;
 
 using Route4MeSDK;
+using Route4MeSDK.DataTypes.V5;
 
 using Route4MeSDKLibrary;
-using Route4MeSDK.DataTypes.V5;
 using Route4MeSDKLibrary.Managers;
 
 namespace Route4MeSDKUnitTest.Tests
@@ -149,6 +149,48 @@ namespace Route4MeSDKUnitTest.Tests
             var result = await Read(false, true);
             Assert.That(result.Item1, Is.Null);
             Assert.That(result.Item2.Status, Is.False);
+        }
+
+        [TestCase("null")]
+        [TestCase("")]
+        [TestCase("[]")]
+        [TestCase("true")]
+        [TestCase("{} {}")]
+        [TestCase("{\"ApiCapabilities\":null,\"ApiPreferences\":{}}")]
+        public async Task RetainsExistingDecoderBehaviorAtResponseBoundaries(string json)
+        {
+            RouteDataTableConfigResponse previous = null;
+            bool failed = false;
+            try
+            {
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+                previous = stream.ReadObject<RouteDataTableConfigResponse>();
+            }
+            catch (Exception)
+            {
+                failed = true;
+            }
+
+            _handler.Json = json;
+            var result = await Read(false, true);
+            Assert.That(result.Item2 != null, Is.EqualTo(failed));
+            Assert.That(result.Item1 == null, Is.EqualTo(previous == null));
+            if (previous != null)
+            {
+                Assert.That(result.Item1.ApiCapabilities == null, Is.EqualTo(previous.ApiCapabilities == null));
+                Assert.That(result.Item1.ApiPreferences == null, Is.EqualTo(previous.ApiPreferences == null));
+            }
+        }
+
+        [Test]
+        public async Task IgnoresUnrelatedSectionsBesideConfiguration()
+        {
+            var unused = new string('x', 16384);
+            _handler.Json = "{\"extensions\":{\"ApiPreferences\":{\"PartialLoad\":true},\"text\":\"" + unused
+                + "\"},\"api_preferences\":{\"partial_load\":false}}";
+            var result = await Read(false, true);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1.ApiPreferences.PartialLoad, Is.False);
         }
 
         private Task<Tuple<RouteDataTableConfigResponse, ResultResponse>> Read(bool fallback, bool asynchronous)

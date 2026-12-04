@@ -45,4 +45,4 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$trx = Get-Content -Raw TestResults/route-table-config.trx
           $tests = @($trx.TestRun.Results.UnitTestResult)
-          if ($tests.Count -ne 19 -or @($tests | Where-Object outcome -ne 'Passed').Count -gt 0) { throw 'Expected 19 passing cases.' }
+          if ($tests.Count -ne 26 -or @($tests | Where-Object outcome -ne 'Passed').Count -gt 0) { throw 'Expected 26 passing cases.' }
