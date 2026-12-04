@@ -301,6 +301,7 @@ namespace Route4MeSDK
         public const string Orders = MainHost + "/orders";
         public const string OrdersArchive = Orders + "/archive";
         public const string OrdersHistory = Orders + "/history";
+        public const string OrderGroups = Orders + "/aggregation/combined";
         public const string OrdersPlatform = MainHost + "/orders-platform";
         public const string OrdersPlatformCreate = OrdersPlatform + "/create";
         public const string OrdersPlatformBatchUpdateFilter = OrdersPlatform + "/batch-update/filter";
