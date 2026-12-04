@@ -1,0 +1,41 @@
+name: JSON chunk workload correctness
+
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/JsonChunks/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastFileReading.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressForGeocoding.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/AsyncEventRaiser.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj'
+      - '.github/workflows/json-chunk-workloads.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  json-chunk-correctness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile the isolated benchmark project
+        shell: pwsh
+        run: |
+          dotnet build benchmarks/JsonChunks/JsonChunks.Benchmarks.csproj --configuration Release -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:TreatWarningsAsErrors=true
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check public reader behavior without measurements
+        shell: pwsh
+        run: |
+          $output = dotnet run --no-build --configuration Release --project benchmarks/JsonChunks/JsonChunks.Benchmarks.csproj -- --verify
+          if ($LASTEXITCODE -ne 0) { $output; exit $LASTEXITCODE }
+          $expected = 'Verified 317 public JSON chunk reads: 288 workload calls and 29 event/input controls.'
+          if (@($output | Where-Object { $_ -eq $expected }).Count -ne 1) { throw 'Missing exact functional verification result.' }
+          $output
