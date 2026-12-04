@@ -51,8 +51,10 @@ jobs:
             'MissingKeyMakesNoRequest(0)'
             'MissingKeyMakesNoRequest(1)'
             'HelpNeedsNoKeyOrRequest'
+            'PartialUpdateWireIncludesUnrequestedDefaults(0)'
+            'PartialUpdateWireIncludesUnrequestedDefaults(1)'
           )
-          if ($tests.Count -ne 153 -or $expected.Count -ne 153) { throw 'Expected all 153 batch order creation cases.' }
+          if ($tests.Count -ne 155 -or $expected.Count -ne 155) { throw 'Expected all 153 creation cases and both partial-update wire characterizations.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
