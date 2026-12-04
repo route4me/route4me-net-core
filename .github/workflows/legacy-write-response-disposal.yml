@@ -1,0 +1,63 @@
+name: Offline legacy write response disposal
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/legacy-write-response-disposal.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/LegacyWriteResponseDisposalTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-write-response-disposal:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify final response ownership with an in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~LegacyWriteResponseDisposalTests --logger 'trx;LogFileName=legacy-write-disposal.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/legacy-write-disposal.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('CallerOwnedRequestContentRemainsUsable')
+          foreach ($verb in 0..2) {
+            foreach ($mode in 0..1) {
+              foreach ($body in 0..3) { $expected += "Public_${verb}_${mode}_${body}" }
+            }
+          }
+          foreach ($mode in 0..1) {
+            foreach ($body in 0..1) { $expected += "DataContract_${mode}_${body}" }
+            $expected += "Raw_${mode}", "SendFailure_${mode}"
+          }
+          if ($tests.Count -ne 33 -or $expected.Count -ne 33) { throw 'Expected all thirty-three legacy write ownership cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  legacy-write-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline legacy write quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
