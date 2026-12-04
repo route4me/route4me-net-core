@@ -36,8 +36,10 @@ jobs:
               "HttpFailure_${endpoint}"
             }
             foreach ($encoding in 0..3) { "SyncControl_${encoding}" }
+            foreach ($scenario in 0..7) { "Normalizer_${scenario}" }
+            'StringOverloadControl'
           )
-          if ($tests.Count -ne 32 -or $expected.Count -ne 32) { throw 'Expected all 32 async body read tests.' }
+          if ($tests.Count -ne 41 -or $expected.Count -ne 41) { throw 'Expected all 41 async body read tests.' }
           foreach ($case in $expected) {
             $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
             if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }

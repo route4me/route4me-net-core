@@ -20,6 +20,8 @@ using Route4MeSDK.DataTypes;
 using Route4MeSDK.QueryTypes;
 
 using Route4MeSDKLibrary;
+using Route4MeSDKLibrary.DataTypes;
+using Route4MeSDKLibrary.DataTypes.V5.Orders;
 
 namespace Route4MeSDKUnitTest.Tests
 {
@@ -27,8 +29,6 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class LegacyAsyncBodyReadTests
     {
-        // Baseline: the public async methods synchronously read the response body.
-        private static readonly bool ExpectsAsyncBodyReads = false;
         private const string Payload = "{\"route_id\":\"fixture-route\",\"optimization_problem_id\":\"fixture-optimization\",\"parameters\":{\"route_name\":\"Montréal 東京\"}}";
         private static readonly string[] Bodies = { Payload, "null", "", "{", "true", "false", "{} {}" };
         private readonly string _origin = new Uri(R4MEInfrastructureSettings.ApiHost).GetLeftPart(UriPartial.Authority);
@@ -99,32 +99,20 @@ namespace Route4MeSDKUnitTest.Tests
             var pending = Invoke(endpoint);
             try
             {
-                if (ExpectsAsyncBodyReads)
-                {
-                    Assert.That(stream.AsyncReads, Is.GreaterThan(0));
-                    Assert.That(pending.IsCompleted, Is.False, "The public call must return before the gated body is available.");
-                }
+                await stream.FirstAsyncRead.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.That(pending.IsCompleted, Is.False, "The public call must return before the gated body is available.");
             }
             finally
             {
                 stream.Release();
+                await pending.WaitAsync(TimeSpan.FromSeconds(10));
             }
-            var result = await pending.WaitAsync(TimeSpan.FromSeconds(10));
+            var result = await pending;
             TestContext.WriteLine($"Body reads: sync={stream.SyncReads}, async={stream.AsyncReads}.");
-            if (ExpectsAsyncBodyReads)
-            {
-                Assert.That(result.Item2, Is.Empty);
-                AssertPayload(result.Item1, endpoint);
-                Assert.That(stream.SyncReads, Is.Zero);
-                Assert.That(stream.AsyncReads, Is.GreaterThan(0));
-            }
-            else
-            {
-                Assert.That(result.Item1, Is.Null);
-                Assert.That(result.Item2, Is.EqualTo("Synchronous body read is not supported."));
-                Assert.That(stream.SyncReads, Is.EqualTo(1));
-                Assert.That(stream.AsyncReads, Is.Zero);
-            }
+            Assert.That(result.Item2, Is.Empty);
+            AssertPayload(result.Item1, endpoint);
+            Assert.That(stream.SyncReads, Is.Zero);
+            Assert.That(stream.AsyncReads, Is.GreaterThan(0));
             Assert.That(stream.IsDisposed, Is.True);
             AssertRequest(endpoint);
         }
@@ -195,6 +183,95 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That(stream.SyncReads, Is.GreaterThan(0));
                 Assert.That(stream.AsyncReads, Is.Zero);
                 Assert.That(stream.IsDisposed, Is.False, "The public decoder does not own its input stream.");
+            }
+        }
+
+        [TestCase(0, TestName = "Normalizer_0")]
+        [TestCase(1, TestName = "Normalizer_1")]
+        [TestCase(2, TestName = "Normalizer_2")]
+        [TestCase(3, TestName = "Normalizer_3")]
+        [TestCase(4, TestName = "Normalizer_4")]
+        [TestCase(5, TestName = "Normalizer_5")]
+        [TestCase(6, TestName = "Normalizer_6")]
+        [TestCase(7, TestName = "Normalizer_7")]
+        public async Task AsyncDecoderRetainsEachExistingStreamNormalization(int scenario)
+        {
+            Type[] types =
+            {
+                typeof(GetAddressBookContactsResponse), typeof(Route4MeSDK.DataTypes.V5.AddressBookContact),
+                typeof(Route4MeSDK.DataTypes.V5.AddressBookContact[]), typeof(OrderHistoryResponse),
+                typeof(DataObjectRoute[]), typeof(Route4MeSDK.DataTypes.V5.DataObjectRoute[]),
+                typeof(Route4MeSDK.DataTypes.V5.StatusResponse), typeof(Route4MeSDK.DataTypes.V5.StatusResponse)
+            };
+            const string blacklist = "{\"schedule_blacklist\":[[\"2030-01-01\"]],\"address_id\":17}";
+            string[] bodies =
+            {
+                "{\"results\":[{\"schedule\":{\"enabled\":true,\"mode\":\"daily\"},\"address_id\":17}],\"total\":1}",
+                blacklist, "[" + blacklist + "]",
+                "{\"next_page_cursor\":\"fixture-cursor\",\"results\":[{\"member_id\":4102444800,\"root_member_id\":4102444801,\"order_diffs\":\"[]\",\"order_model\":\"{}\"}]}",
+                Payload, Payload, "true", "false"
+            };
+            var syncReader = typeof(R4MeUtils).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Single(method => method.Name == "ReadObjectNew" && method.GetParameters()[0].ParameterType == typeof(Stream))
+                .MakeGenericMethod(types[scenario]);
+            var asyncReader = typeof(R4MeUtils).GetMethod("ReadObjectNewAsync", BindingFlags.NonPublic | BindingFlags.Static)
+                .MakeGenericMethod(types[scenario]);
+            using (var control = new MemoryStream(Encode(bodies[scenario], 0)))
+            using (var stream = new ObservedStream(Encode(bodies[scenario], 0), true, false))
+            {
+                var expected = syncReader.Invoke(null, new object[] { control });
+                AssertNormalization(expected, scenario);
+                var pending = (Task)asyncReader.Invoke(null, new object[] { stream });
+                await pending.WaitAsync(TimeSpan.FromSeconds(10));
+                var result = pending.GetType().GetProperty("Result").GetValue(pending);
+                Assert.That(JsonConvert.SerializeObject(result), Is.EqualTo(JsonConvert.SerializeObject(expected)));
+                AssertNormalization(result, scenario);
+                Assert.That(stream.SyncReads, Is.Zero);
+                Assert.That(stream.AsyncReads, Is.GreaterThan(0));
+                Assert.That(stream.IsDisposed, Is.False);
+            }
+        }
+
+        [Test(TestName = "StringOverloadControl")]
+        public void PublicStringOverloadStillDoesNotNormalizeBareBooleans()
+        {
+            Assert.Throws<JsonSerializationException>(() => R4MeUtils.ReadObjectNew<Route4MeSDK.DataTypes.V5.StatusResponse>("true"));
+        }
+
+        private static void AssertNormalization(object result, int scenario)
+        {
+            Assert.That(result, Is.Not.Null);
+            switch (scenario)
+            {
+                case 0:
+                    var contacts = (GetAddressBookContactsResponse)result;
+                    Assert.That(contacts.Total, Is.EqualTo(1));
+                    Assert.That(contacts.Results.Single().Schedule.Single().Enabled, Is.True);
+                    Assert.That(contacts.Results.Single().Schedule.Single().Mode, Is.EqualTo("daily"));
+                    break;
+                case 1:
+                    Assert.That(((Route4MeSDK.DataTypes.V5.AddressBookContact)result).ScheduleBlacklist, Is.Null);
+                    break;
+                case 2:
+                    Assert.That(((Route4MeSDK.DataTypes.V5.AddressBookContact[])result).Single().ScheduleBlacklist, Is.Null);
+                    break;
+                case 3:
+                    var history = (OrderHistoryResponse)result;
+                    Assert.That(history.NextPageCursor, Is.EqualTo("fixture-cursor"));
+                    Assert.That(history.Results.Single().MemberId, Is.EqualTo(4102444800L));
+                    Assert.That(history.Results.Single().RootMemberId, Is.EqualTo(4102444801L));
+                    Assert.That(history.Results.Single().Diffs, Is.Empty);
+                    Assert.That(history.Results.Single().OrderModel, Is.Not.Null);
+                    break;
+                case 4:
+                    Assert.That(((DataObjectRoute[])result).Single().RouteId, Is.EqualTo("fixture-route"));
+                    break;
+                case 5:
+                    Assert.That(((Route4MeSDK.DataTypes.V5.DataObjectRoute[])result).Single().RouteId, Is.EqualTo("fixture-route"));
+                    break;
+                default:
+                    Assert.That(((Route4MeSDK.DataTypes.V5.StatusResponse)result).Status, Is.EqualTo(scenario == 6));
+                    break;
             }
         }
 
@@ -276,6 +353,7 @@ namespace Route4MeSDKUnitTest.Tests
 
             public int SyncReads { get; private set; }
             public int AsyncReads { get; private set; }
+            public TaskCompletionSource<bool> FirstAsyncRead { get; } = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             public int Failure { get; set; }
             public bool IsDisposed { get; private set; }
             public override bool CanRead => true;
@@ -313,6 +391,7 @@ namespace Route4MeSDKUnitTest.Tests
             public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
             {
                 AsyncReads++;
+                FirstAsyncRead.TrySetResult(true);
                 await _gate.Task.ConfigureAwait(false);
                 await Task.Yield();
                 cancellationToken.ThrowIfCancellationRequested();
@@ -323,6 +402,7 @@ namespace Route4MeSDKUnitTest.Tests
             public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
             {
                 AsyncReads++;
+                FirstAsyncRead.TrySetResult(true);
                 await _gate.Task.ConfigureAwait(false);
                 await Task.Yield();
                 cancellationToken.ThrowIfCancellationRequested();
