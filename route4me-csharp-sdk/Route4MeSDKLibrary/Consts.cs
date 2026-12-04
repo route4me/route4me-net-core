@@ -60,6 +60,9 @@ namespace Route4MeSDK
         public const string DeviceLocation = MainHost + "/api/track/get_device_location.php";
         public const string UserLocation = MainHost + "/api/track/view_user_locations.php";
 
+        /// <summary>Legacy endpoint for reading the account's drivers.</summary>
+        public const string ViewDrivers = MainHost + "/api/drivers/view_drivers.php";
+
         public const string ViewVehicles = MainHost + "/api/vehicles/view_vehicles.php";
         public const string Vehicle_V4_API = MainHost + "/api.v4/vehicle.php";
         public const string Vehicle_V4 = "https://wh.route4me.com/modules/api/vehicles";

@@ -75,6 +75,33 @@ namespace Route4MeSDK
 
         #region Route4Me Shortcut Methods
 
+        #region Drivers
+
+        /// <summary>
+        ///     Reads the account's drivers through the legacy view_drivers endpoint.
+        /// </summary>
+        /// <param name="errorString">Existing SDK error text on failure; empty on success. Do not log it unredacted.</param>
+        /// <returns>The successful response decoded as text, or null on request/read failure. No JSON shape is assumed.</returns>
+        /// <remarks>Uses the existing raw-string GET transport and its encoding, authentication and error conventions.</remarks>
+        public string GetDrivers(out string errorString)
+        {
+            return GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettings.ViewDrivers,
+                HttpMethodType.Get, true, false, out errorString);
+        }
+
+        /// <summary>
+        ///     Reads the account's drivers asynchronously through the legacy view_drivers endpoint.
+        /// </summary>
+        /// <returns>A tuple containing decoded response text and existing SDK error text. No JSON shape is assumed.</returns>
+        /// <remarks>Do not log the response or error text without reviewing it for personal data and credentials.</remarks>
+        public Task<Tuple<string, string>> GetDriversAsync()
+        {
+            return GetJsonObjectFromAPIAsync<string>(new GenericParameters(), R4MEInfrastructureSettings.ViewDrivers,
+                HttpMethodType.Get, true);
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
