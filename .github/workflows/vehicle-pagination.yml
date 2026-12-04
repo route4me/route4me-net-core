@@ -1,0 +1,51 @@
+name: Offline vehicle pagination checks
+
+on:
+  push:
+    branches: ['fix/offline-vehicle-pagination-225']
+  pull_request:
+    paths:
+      - '.github/workflows/vehicle-pagination.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehiclePageReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Vehicles/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/VehiclePaginationTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  vehicle-pagination:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Exercise public pagination methods without network calls
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~VehiclePaginationTests --logger 'trx;LogFileName=vehicle-pagination.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/vehicle-pagination.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('PreservesEnvelopeMetadata(0)', 'PreservesEnvelopeMetadata(2)')
+          foreach ($method in @('ReadsEnvelope', 'ReadsArray', 'PreservesJsonNull', 'PreservesEmptyBodyBehavior', 'RejectsHttpFailure', 'PreservesExistingFieldReaders')) {
+            $expected += 0..3 | ForEach-Object { "$method($_)" }
+          }
+          foreach ($mode in 0..3) {
+            foreach ($shape in @('False', 'True')) {
+              $expected += "ReadsEmptyShapes($mode,$shape)", "DoesNotInventData($mode,$shape)"
+            }
+            foreach ($body in 0..2) { $expected += "RejectsMalformedBodies($mode,$body)" }
+          }
+          if ($tests.Count -ne 54 -or $expected.Count -ne 54) { throw 'Expected fifty-four pagination cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
