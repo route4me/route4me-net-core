@@ -12,6 +12,8 @@ on:
 
 jobs:
   release:
+    # Offline maintenance branches must not call external providers or use live secrets.
+    if: ${{ !startsWith(github.head_ref, 'fix/offline-') }}
     name: release
     runs-on: ubuntu-latest
     steps:
