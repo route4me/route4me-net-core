@@ -3117,7 +3117,7 @@ namespace Route4MeSDK
         /// <summary>Deletes one destination using the V5 route-destinations endpoint.</summary>
         /// <param name="id">Positive integer destination ID.</param>
         /// <param name="resultResponse">Failure response if validation, the request, or response reading fails.</param>
-        /// <returns>The returned destination JSON object, or null for a JSON null response or failure.</returns>
+        /// <returns>The returned destination JSON object, or null on failure.</returns>
         public JObject DeleteDestination(long id, out ResultResponse resultResponse)
         {
             return _routeDestinationsManager.DeleteDestination(id, out resultResponse);

@@ -131,15 +131,21 @@ namespace Route4MeSDKUnitTest.Tests
         }
 
         [TestCaseSource(nameof(StateCases))]
-        public async Task PreservesAbsentNullAndZero(int caller, int state)
+        public async Task PreservesFieldsAndRejectsNullRoot(int caller, int state)
         {
             var responses = new[] { "{}", "null", "{\"dst_lat\":null,\"is_visited\":null}", "{\"dst_lat\":0,\"is_visited\":false,\"status\":false}" };
             _handler.Response = responses[state];
             var result = await Invoke(caller, long.MaxValue);
-            Assert.That(result.Item2, Is.Null);
             Assert.That(_handler.Uri.AbsolutePath, Does.EndWith("/9223372036854775807"));
+            if (state == 1)
+            {
+                Assert.That(result.Item1, Is.Null);
+                Assert.That(result.Item2.Status, Is.False);
+                Assert.That(result.Item2.Messages.ContainsKey("Error"), Is.True);
+                return;
+            }
+            Assert.That(result.Item2, Is.Null);
             if (state == 0) Assert.That(result.Item1.Count, Is.Zero);
-            if (state == 1) Assert.That(result.Item1, Is.Null);
             if (state == 2)
             {
                 Assert.That(result.Item1["dst_lat"].Type, Is.EqualTo(JTokenType.Null));
