@@ -17,14 +17,14 @@ namespace Route4MeSDKUnitTest.Tests
 {
     [TestFixture]
     [NonParallelizable]
-    public class DeviceHistoryNullDataTests
+    public class LegacyManagerNullResponseTests
     {
         private readonly string _origin = new Uri(R4MEInfrastructureSettings.DeviceLocation).GetLeftPart(UriPartial.Authority);
         private Func<HttpMessageHandler> _previousFactory;
         private IDictionary _clients;
         private object _cacheLock;
         private object _previousClient;
-        private HistoryHandler _handler;
+        private ResponseHandler _handler;
 
         [SetUp]
         public void InstallInMemoryHandler()
@@ -32,7 +32,7 @@ namespace Route4MeSDKUnitTest.Tests
             var holder = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
             _clients = (IDictionary)holder.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             _cacheLock = holder.GetField("SyncRoot", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
-            _handler = new HistoryHandler();
+            _handler = new ResponseHandler();
             lock (_cacheLock)
             {
                 _previousClient = _clients[_origin];
@@ -114,6 +114,84 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
+        public enum Mutation
+        {
+            MoveDestination,
+            DeleteAvoidanceZone,
+            RemoveTerritory,
+            RemoveTerritoryByZone
+        }
+
+        [Test]
+        public async Task RejectedMutationReturnsTheServiceError([Values] Mutation operation, [Values] bool asynchronous)
+        {
+            _handler.Status = HttpStatusCode.BadRequest;
+            _handler.Body = "{\"errors\":[\"fixture rejection\"]}";
+            var result = await Mutate(operation, asynchronous);
+            Assert.That(result.Item1, Is.False);
+            Assert.That(result.Item2, Does.Contain("fixture rejection"));
+        }
+
+        [Test]
+        public async Task NullMutationBodyHasNoSuccessfulResult([Values] Mutation operation, [Values] bool asynchronous)
+        {
+            _handler.Body = "null";
+            var result = await Mutate(operation, asynchronous);
+            Assert.That(result.Item1, Is.False);
+            Assert.That(result.Item2, Is.Empty);
+        }
+
+        [Test]
+        public async Task MutationPreservesExplicitServiceStatus([Values] Mutation operation, [Values] bool asynchronous, [Values] bool success)
+        {
+            string field = operation == Mutation.MoveDestination ? "success" : "status";
+            _handler.Body = "{\"" + field + "\":" + (success ? "true" : "false") + "}";
+            var result = await Mutate(operation, asynchronous);
+            Assert.That(result.Item1, Is.EqualTo(success));
+            Assert.That(result.Item2, Is.Empty);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MoveKeepsTheErrorFromAParsedResponse(bool asynchronous)
+        {
+            _handler.Body = "{\"success\":false,\"error\":\"move declined\"}";
+            var result = await Mutate(Mutation.MoveDestination, asynchronous);
+            Assert.That(result.Item1, Is.False);
+            Assert.That(result.Item2, Is.EqualTo("move declined"));
+        }
+
+        private async Task<Tuple<bool, string>> Mutate(Mutation operation, bool asynchronous)
+        {
+            var manager = new Route4MeManager("fixture");
+            var zone = new AvoidanceZoneQuery { TerritoryId = "zone-id" };
+            var territory = new TerritoryQuery { TerritoryId = "territory-id" };
+            string error;
+            bool value;
+            switch (operation)
+            {
+                case Mutation.MoveDestination:
+                    if (asynchronous) return await manager.MoveDestinationToRouteAsync("route-id", 2, 1);
+                    value = manager.MoveDestinationToRoute("route-id", 2, 1, out error);
+                    break;
+                case Mutation.DeleteAvoidanceZone:
+                    if (asynchronous) return await manager.DeleteAvoidanceZone(zone);
+                    value = manager.DeleteAvoidanceZone(zone, out error);
+                    break;
+                case Mutation.RemoveTerritory:
+                    if (asynchronous) return await manager.RemoveTerritoryAsync(territory);
+                    value = manager.RemoveTerritory(territory, out error);
+                    break;
+                case Mutation.RemoveTerritoryByZone:
+                    if (asynchronous) return await manager.RemoveTerritoryAsync(zone);
+                    value = manager.RemoveTerritory(zone, out error);
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(operation));
+            }
+            return Tuple.Create(value, error);
+        }
+
         private async Task<Tuple<DeviceLocationHistoryResponse, string>> Read(bool asynchronous, string body)
         {
             _handler.Body = body;
@@ -134,7 +212,7 @@ namespace Route4MeSDKUnitTest.Tests
             return result;
         }
 
-        private sealed class HistoryHandler : HttpMessageHandler
+        private sealed class ResponseHandler : HttpMessageHandler
         {
             public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
             public string Body { get; set; }
