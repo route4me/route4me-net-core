@@ -34,6 +34,8 @@ namespace Route4Me.CsvDispatchBenchmarks
 
                 CheckMutableMapping();
                 CheckHeaderError();
+                CheckChangesBetweenChunks();
+                CheckDiagnosticOrder();
             }
             finally
             {
@@ -122,12 +124,57 @@ namespace Route4Me.CsvDispatchBenchmarks
             }
         }
 
+        private static void CheckChangesBetweenChunks()
+        {
+            using (var input = new CsvInput(2, false, true))
+            {
+                FastFileReading.csvAddressMapping = input.Mapping;
+                var reader = new FastFileReading { csvObjectsChunkSize = 1 };
+                var seen = 0;
+                reader.CsvFileChunkIsReady += (_, args) =>
+                {
+                    var contact = args.CurrentChunk.Single();
+                    if (seen++ == 0)
+                    {
+                        Require(contact.Color == "bad", "Initial chunk mapping changed.");
+                        input.Mapping["color"] = "FirstName";
+                    }
+                    else Require(contact.FirstName == "bad" && contact.Color == null, "Chunk callback mapping change was lost.");
+                };
+                reader.readingChunksFromLargeCsvFile(input.FileName, out var error);
+                Require(string.IsNullOrEmpty(error) && seen == 2, "Unexpected chunks after a mapping change.");
+            }
+        }
+
+        private static void CheckDiagnosticOrder()
+        {
+            using (var input = new CsvInput(1, true, true))
+            {
+                FastFileReading.csvAddressMapping = input.Mapping;
+                input.Rows[0][3] = "bad";
+                File.WriteAllLines(input.FileName, new[] { string.Join(",", input.Headers), string.Join(",", input.Rows[0]) });
+                const string color = "Wrong Color: bad in the address: Café 0. Error: The color value is wrong: bad";
+                const string zip = "Wrong AddressZip: bad in the address: Café 0. Error: The zip code is wrong: bad";
+                foreach (var fields in new[] { new[] { "Color", "AddressZip" }, new[] { "AddressZip", "Color" } })
+                {
+                    using (var log = new StringWriter())
+                    {
+                        input.Validate(true, log, fields);
+                        var lines = log.ToString().Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
+                        var expected = fields.Select(field => field == "Color" ? color : zip).Concat(new[] { "===================================" });
+                        Require(lines.SequenceEqual(expected), "Validation ignored configured warning order.");
+                    }
+                }
+            }
+        }
+
         private static void CheckHeaderError()
         {
             using (var input = new CsvInput(1, false, false))
             {
                 FastFileReading.csvAddressMapping = new Dictionary<string, string>(input.Mapping);
                 FastFileReading.csvAddressMapping.Remove("color");
+                FastFileReading.csvAddressMapping.Add("COLOR", "Color");
                 var reader = new FastFileReading();
                 reader.CsvFileChunkIsReady += (_, args) => throw new InvalidOperationException("Invalid header yielded a chunk.");
                 reader.readingChunksFromLargeCsvFile(input.FileName, out var error);
