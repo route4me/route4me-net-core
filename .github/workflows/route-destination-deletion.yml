@@ -1,0 +1,55 @@
+name: Route destination deletion
+
+on:
+  pull_request:
+    paths:
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteDestinationsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RouteDestinationDeletionTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/RouteDestinations/RouteDestinationDeletionExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/RouteDestinations/DELETE_DESTINATION.md'
+      - '.github/workflows/route-destination-deletion.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  route-destination-deletion:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example without running it
+        shell: pwsh
+        run: |
+          dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify deletion through an in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~RouteDestinationDeletionTests --logger 'trx;LogFileName=route-destination-deletion.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/route-destination-deletion.trx
+          $tests = @($trx.TestRun.Results.UnitTestResult)
+          $expected = @(
+            foreach ($caller in 0..3) { foreach ($handler in 0..2) { "DeleteContract_C${caller}_H${handler}" } }
+            foreach ($caller in 0..1) { foreach ($state in 0..3) { "DeleteState_A${caller}_S${state}" } }
+            foreach ($caller in 0..1) { foreach ($handler in 0..2) { foreach ($status in 400,406) { "DeleteHttpError_A${caller}_H${handler}_S${status}" } } }
+            foreach ($caller in 0..1) { foreach ($payload in 0..5) { "DeleteMalformed_A${caller}_P${payload}" } }
+            foreach ($caller in 0..3) { foreach ($index in 0..2) { "DeleteInvalidId_C${caller}_I${index}" } }
+            foreach ($index in 0..9) { "DeleteExampleInvalid_${index}" }
+            foreach ($index in 0..2) { "DeleteExampleResult_${index}" }
+            'DeleteExampleMissingKey'
+          )
+          if ($tests.Count -ne 70 -or $expected.Count -ne 70) { throw 'Expected exactly 70 deletion cases.' }
+          foreach ($name in $expected) {
+            $match = @($tests | Where-Object testName -eq $name)
+            if ($match.Count -ne 1 -or $match[0].outcome -ne 'Passed') { throw "Expected one passing result for $name" }
+          }
