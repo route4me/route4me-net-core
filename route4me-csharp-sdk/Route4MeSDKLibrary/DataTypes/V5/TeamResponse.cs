@@ -156,8 +156,19 @@ namespace Route4MeSDK.DataTypes.V5
         public bool CanDelete { get; set; }
 
         /// <summary>
-        ///     The user's custom data
+        ///     Gets a snapshot of the member's custom data, or sets the stored values.
         /// </summary>
+        /// <remarks>
+        ///     To persist an edit, assign the edited dictionary back to this property.
+        ///     Assignment copies the entries and converts null values to empty strings.
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// var values = team.CustomData ?? new Dictionary&lt;string, string&gt;();
+        /// values["region"] = "west";
+        /// team.CustomData = values;
+        /// </code>
+        /// </example>
         [DataMember(Name = "custom_data", EmitDefaultValue = false)]
         public Dictionary<string, string> CustomData
         {
