@@ -905,7 +905,7 @@ namespace Route4MeSDK
             var apiKeys =
                 config.GetSection("settings").Get(typeof(Dictionary<string, string>)) as Dictionary<string, string>;
 
-            return apiKeys.ContainsKey(key) ? apiKeys[key] : null;
+            return apiKeys?.ContainsKey(key) == true ? apiKeys[key] : null;
         }
 
         /// <summary>

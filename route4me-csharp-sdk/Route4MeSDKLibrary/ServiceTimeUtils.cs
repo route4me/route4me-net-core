@@ -6,7 +6,7 @@ namespace Route4MeSDKLibrary
     {
         public static long? GetServiceTimeByAddressType(string key, Dictionary<string, int> serviceTimeMap)
         {
-            return serviceTimeMap.ContainsKey(key) ? serviceTimeMap[key] : (long?)null;
+            return serviceTimeMap != null && serviceTimeMap.ContainsKey(key) ? serviceTimeMap[key] : (long?)null;
         }
     }
 }

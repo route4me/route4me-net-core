@@ -107,7 +107,16 @@ namespace Route4MeSDK.FastProcessing
 
             foreach (var fieldName in MandatoryFields)
             {
-                var oval = typeof(AddressBookContact).GetProperty(fieldName).GetValue(contact);
+                var property = typeof(AddressBookContact).GetProperty(fieldName ?? string.Empty);
+                if (property == null)
+                {
+                    err = $"Unknown mandatory contact field: {fieldName}";
+                    errorMessages.Add(err);
+                    if (ConsoleWriteMessage) Console.WriteLine(err);
+                    continue;
+                }
+
+                var oval = property.GetValue(contact);
                 switch (fieldName)
                 {
                     case "CachedLat":
