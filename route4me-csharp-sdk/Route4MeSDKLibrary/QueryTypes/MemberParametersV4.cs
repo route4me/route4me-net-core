@@ -160,11 +160,19 @@ namespace Route4MeSDK.QueryTypes
         public string timezone { get; set; }
 
         /// <summary>
-        ///     Custom data of a member.
-        ///     <remarks>
-        ///         <para>Data member parameter.</para>
-        ///     </remarks>
+        ///     Gets a snapshot of the member's custom data, or sets the stored values.
         /// </summary>
+        /// <remarks>
+        ///     To persist an edit, assign the edited dictionary back to this property.
+        ///     Assignment copies the entries and converts null values to empty strings.
+        /// </remarks>
+        /// <example>
+        /// <code>
+        /// var values = member.custom_data ?? new Dictionary&lt;string, string&gt;();
+        /// values["region"] = "west";
+        /// member.custom_data = values;
+        /// </code>
+        /// </example>
         [DataMember(Name = "custom_data", EmitDefaultValue = false)]
         public Dictionary<string, string> custom_data
         {
