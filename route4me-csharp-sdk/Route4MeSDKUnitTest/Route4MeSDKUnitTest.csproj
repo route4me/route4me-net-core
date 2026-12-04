@@ -246,4 +246,7 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\AddressBookContact\AddressBookGroupsExample.cs" Link="Examples\AddressBookGroupsExample.cs" />
+  </ItemGroup>
 </Project>
