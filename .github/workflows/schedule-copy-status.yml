@@ -7,7 +7,6 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ScheduleCopyStatusTests.cs'
       - '.github/workflows/schedule-copy-status.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
-
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/ScheduleCopyResponse.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
