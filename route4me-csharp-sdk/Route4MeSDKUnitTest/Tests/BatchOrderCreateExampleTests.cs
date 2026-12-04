@@ -176,6 +176,32 @@ namespace Route4MeSDKUnitTest.Tests
             else Assert.That(output, Does.Contain("acknowledgment unavailable"));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task PartialUpdateWireIncludesUnrequestedDefaults(int mode)
+        {
+            // Characterize why a first-name-only update example is unsafe with this existing DTO.
+            // These extra values are observed legacy behavior, not the desired partial-update contract.
+            var data = new Order { FirstName = "synthetic replacement" };
+            var ids = new[] { "synthetic-order-one", "synthetic-order-two" };
+            var request = new BatchUpdateOrdersRequest { OrderIds = ids, Data = data };
+            var before = R4MeUtils.SerializeObjectToJson(request);
+            _handler.Body = "[{\"order_id\":\"synthetic-order-one\",\"first_name\":\"synthetic replacement\"}]";
+            var manager = new OrderManagerV5("fixture-bearer");
+            Tuple<Order[], ResultResponse> result;
+            if (mode == 1) result = await manager.BatchUpdateAsync(request);
+            else result = Tuple.Create(manager.BatchUpdate(request, out var error), error);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1, Has.Length.EqualTo(1));
+            Assert.That(result.Item1[0].FirstName, Is.EqualTo("synthetic replacement"));
+            Assert.That(request.OrderIds, Is.SameAs(ids));
+            Assert.That(request.Data, Is.SameAs(data));
+            Assert.That(R4MeUtils.SerializeObjectToJson(request), Is.EqualTo(before));
+            var expected = "{\"order_ids\":[\"synthetic-order-one\",\"synthetic-order-two\"],\"data\":{\"first_name\":\"synthetic replacement\",\"member_id\":0,\"is_validated\":false,\"is_pending\":false,\"is_accepted\":false,\"is_started\":false,\"is_completed\":false,\"last_status\":0}}";
+            AssertWire(expected, "batch-update");
+            Assert.That(_handler.Responses.Single().DisposeCalls, Is.EqualTo(1));
+        }
+
         [TestCaseSource(nameof(InputCases))]
         public async Task ExamplePreservesExplicitOrderInput(int scenario, int mode)
         {
@@ -287,11 +313,11 @@ namespace Route4MeSDKUnitTest.Tests
                 return JToken.ReadFrom(reader);
         }
 
-        private void AssertWire(string expectedBody)
+        private void AssertWire(string expectedBody, string operation = "batch-create")
         {
             Assert.That(_handler.Count, Is.EqualTo(1));
             Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Post));
-            Assert.That(_handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(Origin + "/modules/api/v5.0/orders-platform/batch-create"));
+            Assert.That(_handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(Origin + "/modules/api/v5.0/orders-platform/" + operation));
             Assert.That(_handler.Uri.Fragment, Is.Empty);
             Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query).AllKeys.Where(key => key != null), Is.Empty);
             Assert.That(_handler.Authorization, Is.EqualTo("Bearer fixture-bearer"));
