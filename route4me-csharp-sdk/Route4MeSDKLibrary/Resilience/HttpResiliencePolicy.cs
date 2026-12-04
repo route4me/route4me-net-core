@@ -76,15 +76,7 @@ namespace Route4MeSDKLibrary.Resilience
 
                         return TimeSpan.FromMilliseconds(delayWithJitter);
                     },
-                    onRetry: (outcome, timespan, retryCount, context) =>
-                    {
-                        Route4MeConfig.OnRetry?.Invoke(
-                            outcome.Exception,
-                            timespan,
-                            retryCount,
-                            context
-                        );
-                    }
+                    onRetry: OnRetry
                 );
         }
 
@@ -104,16 +96,27 @@ namespace Route4MeSDKLibrary.Resilience
                         var delayWithJitter = exponentialDelay * (1 + jitter);
                         return TimeSpan.FromMilliseconds(delayWithJitter);
                     },
-                    onRetry: (outcome, timespan, retryCount, context) =>
-                    {
-                        Route4MeConfig.OnRetry?.Invoke(
-                            outcome.Exception,
-                            timespan,
-                            retryCount,
-                            context
-                        );
-                    }
+                    onRetry: OnRetry
                 );
+        }
+
+        private static void OnRetry(DelegateResult<HttpResponseMessage> outcome, TimeSpan delay, int retryCount, Context context)
+        {
+            try
+            {
+                Route4MeConfig.OnRetry?.Invoke(outcome.Exception, delay, retryCount, context);
+            }
+            finally
+            {
+                try
+                {
+                    outcome.Result?.Dispose();
+                }
+                catch (Exception)
+                {
+                    // A discarded response's custom cleanup must not replace the callback or retry outcome.
+                }
+            }
         }
 
         private static IAsyncPolicy<HttpResponseMessage> CreateAsyncCircuitBreakerPolicy()
