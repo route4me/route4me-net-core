@@ -32,7 +32,7 @@ namespace Route4MeSDKUnitTest.Tests
     public class BatchOrderCreateExampleTests
     {
         private const string Origin = "https://wh.route4me.com";
-        private const string OneOrder = "{\"order_id\":null,\"order_uuid\":null,\"address_1\":\"synthetic address\",\"address_alias\":\"synthetic alias\"}";
+        private const string OneOrder = "{\"member_id\":42,\"address_1\":\"synthetic address\",\"address_alias\":\"synthetic alias\",\"is_validated\":false,\"is_pending\":false,\"is_accepted\":false,\"is_started\":false,\"is_completed\":false,\"last_status\":0}";
         private const string Request = "{\"data\":[" + OneOrder + "," + OneOrder + "]}";
         private const string JobId = "00000000-0000-0000-0000-000000000001";
         private Func<HttpMessageHandler> _previousFactory;
@@ -200,7 +200,7 @@ namespace Route4MeSDKUnitTest.Tests
                 case 1: supplied["data"] = null; break;
                 case 2: supplied["data"] = new JArray(); break;
                 case 3: supplied["data"][0] = null; break;
-                case 4: ((JObject)supplied["data"][0]).Remove("order_id"); break;
+                case 4: ((JObject)supplied["data"][0]).Remove("member_id"); break;
                 case 5: supplied["data"][0]["order_id"] = "assigned-id"; break;
                 case 6: supplied["data"][0]["order_uuid"] = "assigned-uuid"; break;
                 case 7: supplied["data"][0]["address_1"] = " "; break;
@@ -209,7 +209,7 @@ namespace Route4MeSDKUnitTest.Tests
                 case 10: supplied["organization_api_key"] = "sensitive fixture"; break;
                 case 11: supplied["ORGANIZATION_API_KEY"] = "sensitive fixture"; break;
                 case 12: supplied["data"][0]["address_1"] = 42; break;
-                case 13: supplied["data"][0]["member_id"] = 0; break;
+                case 13: supplied["data"][0]["order_id"] = null; break;
             }
             var json = supplied.ToString(Formatting.None);
             if (scenario == 14) json = "{";
