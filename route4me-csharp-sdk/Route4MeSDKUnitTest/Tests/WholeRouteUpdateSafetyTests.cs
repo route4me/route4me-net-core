@@ -71,22 +71,32 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(5)]
         [TestCase(6)]
         [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
+        [TestCase(12)]
+        [TestCase(13)]
+        [TestCase(14)]
+        [TestCase(15)]
         public async Task MetadataOnlyUpdatesDoNotSendAddresses(int scenario)
         {
             var initial = MakeRoute();
             var modified = MakeRoute();
-            modified.Addresses = null;
+            modified.Addresses = scenario < 8 ? null : Array.Empty<Address>();
             if (scenario % 4 < 2) initial.Addresses = null;
-            if (scenario < 4) modified.Parameters.RouteName = "changed";
+            if (scenario % 8 < 4) modified.Parameters.RouteName = "changed";
             else modified.ApprovedForExecution = true;
-            _handler.Replies.Enqueue(new Reply("{\"route_id\":\"fixture-route\",\"parameters\":{\"route_name\":\"changed\"},\"approved_for_execution\":true}"));
+            var name = scenario % 8 < 4 ? "changed" : "original";
+            _handler.Replies.Enqueue(new Reply("{\"route_id\":\"fixture-route\",\"parameters\":{\"route_name\":\"" + name + "\"},\"approved_for_execution\":true}"));
             var result = await Read(scenario % 2 != 0, modified, initial);
             Assert.That(result.Item1, Is.Not.Null);
             Assert.That(result.Item2, Is.Null.Or.Empty);
             Assert.That(result.Item1.Addresses, Is.Null);
-            Assert.That(modified.Addresses, Is.Null);
+            if (scenario < 8) Assert.That(modified.Addresses, Is.Null);
+            else Assert.That(modified.Addresses, Is.Empty);
             Assert.That(_handler.Requests.Count, Is.EqualTo(1));
-            var expected = scenario < 4
+            var expected = scenario % 8 < 4
                 ? new JObject { ["parameters"] = new JObject { ["route_name"] = "changed" } }
                 : new JObject { ["approved_for_execution"] = true };
             Assert.That(JToken.DeepEquals(_handler.Requests[0].Body, expected), Is.True);
@@ -257,6 +267,33 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(_handler.Requests, Is.Empty);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task EmptySnapshotKeepsExistingNoMatchBehavior(bool asynchronous)
+        {
+            var initial = MakeRoute();
+            initial.Addresses = Array.Empty<Address>();
+            var modified = MakeRoute();
+            var result = await Read(asynchronous, modified, initial);
+            Assert.That(result.Item1, Is.SameAs(initial));
+            Assert.That(result.Item1.Addresses, Is.Empty);
+            Assert.That(result.Item2, Is.Null.Or.Empty);
+            Assert.That(_handler.Requests, Is.Empty);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task EmptyRequestedCollectionDoesNotDeleteExistingAddresses(bool asynchronous)
+        {
+            var initial = MakeRoute();
+            var modified = MakeRoute();
+            modified.Addresses = Array.Empty<Address>();
+            var result = await Read(asynchronous, modified, initial);
+            Assert.That(result.Item1, Is.SameAs(initial));
+            Assert.That(result.Item1.Addresses.Length, Is.EqualTo(2));
+            Assert.That(result.Item2, Is.Null.Or.Empty);
+            Assert.That(_handler.Requests, Is.Empty);
+        }
         private static DataObjectRoute MakeRoute()
         {
             return new DataObjectRoute

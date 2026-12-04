@@ -642,8 +642,17 @@ namespace Route4MeSDK
             return result;
         }
 
+        private static bool HasRequiredAddressSnapshot(DataObjectRoute route, DataObjectRoute snapshot, ref string errorString)
+        {
+            if ((route.Addresses?.Length ?? 0) == 0 || snapshot.Addresses != null) return true;
+            if (string.IsNullOrEmpty(errorString))
+                errorString = "Route address updates require an address snapshot.";
+            return false;
+        }
+
         private DataObjectRoute RemoveDuplicatedAddressesFromRoute(DataObjectRoute route, bool ShiftByTimeZone = false)
         {
+            if (route.Addresses == null) return route;
             var lsAddress = new List<Address>();
 
             foreach (var addr1 in route.Addresses)
@@ -668,6 +677,7 @@ namespace Route4MeSDK
         /// <param name="initialRoute">An initial route before update.</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>Updated route</returns>
+        /// <remarks>Null or empty Addresses requests no address changes. Address updates require an address snapshot.</remarks>
         public DataObjectRoute UpdateRoute(DataObjectRoute route, DataObjectRoute initialRoute, out string errorString)
         {
             errorString = "";
@@ -677,6 +687,13 @@ namespace Route4MeSDK
                 errorString = "An initial route should be specified";
                 return null;
             }
+
+            if (route == null)
+            {
+                errorString = "A route should be specified";
+                return null;
+            }
+            if (!HasRequiredAddressSnapshot(route, initialRoute, ref errorString)) return null;
 
             route = RemoveDuplicatedAddressesFromRoute(route);
             initialRoute = RemoveDuplicatedAddressesFromRoute(initialRoute);
@@ -701,7 +718,7 @@ namespace Route4MeSDK
                 (genParams, R4MEInfrastructureSettings.RouteHost,
                     HttpMethodType.Put, content, false, true, out errorString);
 
-                if (initialRoute == null) return null;
+                if (initialRoute == null || !HasRequiredAddressSnapshot(route, initialRoute, ref errorString)) return null;
             }
 
             #endregion
@@ -710,21 +727,24 @@ namespace Route4MeSDK
 
             var resequenceJson = "";
 
-            foreach (var addr1 in initialRoute.Addresses)
+            if ((route.Addresses?.Length ?? 0) > 0)
             {
-                var addr = route.Addresses.Where(x => x.RouteDestinationId == addr1.RouteDestinationId)
-                    .FirstOrDefault();
-
-                if (addr != null && (addr.SequenceNo != addr1.SequenceNo || addr.IsDepot != addr1.IsDepot))
+                foreach (var addr1 in initialRoute.Addresses)
                 {
-                    resequenceJson += "{\"route_destination_id\":" + addr1.RouteDestinationId;
+                    var addr = route.Addresses.Where(x => x.RouteDestinationId == addr1.RouteDestinationId)
+                        .FirstOrDefault();
 
-                    if (addr.SequenceNo != addr1.SequenceNo)
-                        resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
-                    if (addr.IsDepot != addr1.IsDepot)
-                        resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
+                    if (addr != null && (addr.SequenceNo != addr1.SequenceNo || addr.IsDepot != addr1.IsDepot))
+                    {
+                        resequenceJson += "{\"route_destination_id\":" + addr1.RouteDestinationId;
 
-                    resequenceJson += "},";
+                        if (addr.SequenceNo != addr1.SequenceNo)
+                            resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
+                        if (addr.IsDepot != addr1.IsDepot)
+                            resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
+
+                        resequenceJson += "},";
+                    }
                 }
             }
 
@@ -744,7 +764,7 @@ namespace Route4MeSDK
                 (genParams, R4MEInfrastructureSettings.RouteHost,
                     HttpMethodType.Put, content, false, true, out errorString);
 
-                if (initialRoute == null) return null;
+                if (initialRoute == null || !HasRequiredAddressSnapshot(route, initialRoute, ref errorString)) return null;
             }
 
             #endregion
@@ -783,7 +803,7 @@ namespace Route4MeSDK
 
             #endregion
 
-            if (initialRoute == null) return null;
+            if (initialRoute == null || !HasRequiredAddressSnapshot(route, initialRoute, ref errorString)) return null;
 
             #region // Update Route Addresses
 
@@ -832,6 +852,8 @@ namespace Route4MeSDK
                         var updatedAddress = GetJsonObjectFromAPI<Address>
                         (genParams, R4MEInfrastructureSettings.GetAddress,
                             HttpMethodType.Put, content, out errorString);
+
+                        if (updatedAddress == null) return null;
 
                         updatedAddress.IsDepot = initialAddress.IsDepot;
                         updatedAddress.SequenceNo = initialAddress.SequenceNo;
@@ -908,6 +930,7 @@ namespace Route4MeSDK
         /// <param name="route">A route of the DataObjectRoute type as input parameters.</param>
         /// <param name="initialRoute">An initial route before update.</param>
         /// <returns>Updated route</returns>
+        /// <remarks>Null or empty Addresses requests no address changes. Address updates require an address snapshot.</remarks>
         public async Task<Tuple<DataObjectRoute, string>> UpdateRouteAsync(DataObjectRoute route, DataObjectRoute initialRoute)
         {
             string errorString = null;
@@ -915,6 +938,11 @@ namespace Route4MeSDK
             {
                 return new Tuple<DataObjectRoute, string>(null, "An initial route should be specified");
             }
+
+            if (route == null)
+                return new Tuple<DataObjectRoute, string>(null, "A route should be specified");
+            if (!HasRequiredAddressSnapshot(route, initialRoute, ref errorString))
+                return new Tuple<DataObjectRoute, string>(null, errorString);
 
             route = RemoveDuplicatedAddressesFromRoute(route);
             initialRoute = RemoveDuplicatedAddressesFromRoute(initialRoute);
@@ -941,6 +969,8 @@ namespace Route4MeSDK
                 initialRoute = res.Item1;
 
                 if (initialRoute == null) return res;
+                if (!HasRequiredAddressSnapshot(route, initialRoute, ref errorString))
+                    return new Tuple<DataObjectRoute, string>(null, errorString);
             }
 
             #endregion
@@ -949,21 +979,24 @@ namespace Route4MeSDK
 
             var resequenceJson = "";
 
-            foreach (var addr1 in initialRoute.Addresses)
+            if ((route.Addresses?.Length ?? 0) > 0)
             {
-                var addr = route.Addresses.Where(x => x.RouteDestinationId == addr1.RouteDestinationId)
-                    .FirstOrDefault();
-
-                if (addr != null && (addr.SequenceNo != addr1.SequenceNo || addr.IsDepot != addr1.IsDepot))
+                foreach (var addr1 in initialRoute.Addresses)
                 {
-                    resequenceJson += "{\"route_destination_id\":" + addr1.RouteDestinationId;
+                    var addr = route.Addresses.Where(x => x.RouteDestinationId == addr1.RouteDestinationId)
+                        .FirstOrDefault();
 
-                    if (addr.SequenceNo != addr1.SequenceNo)
-                        resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
-                    if (addr.IsDepot != addr1.IsDepot)
-                        resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
+                    if (addr != null && (addr.SequenceNo != addr1.SequenceNo || addr.IsDepot != addr1.IsDepot))
+                    {
+                        resequenceJson += "{\"route_destination_id\":" + addr1.RouteDestinationId;
 
-                    resequenceJson += "},";
+                        if (addr.SequenceNo != addr1.SequenceNo)
+                            resequenceJson += "," + "\"sequence_no\":" + addr.SequenceNo;
+                        if (addr.IsDepot != addr1.IsDepot)
+                            resequenceJson += "," + "\"is_depot\":" + addr.IsDepot.ToString().ToLower();
+
+                        resequenceJson += "},";
+                    }
                 }
             }
 
@@ -985,6 +1018,8 @@ namespace Route4MeSDK
                 initialRoute = res.Item1;
 
                 if (initialRoute == null) return res;
+                if (!HasRequiredAddressSnapshot(route, initialRoute, ref errorString))
+                    return new Tuple<DataObjectRoute, string>(null, errorString);
             }
 
             #endregion
@@ -1020,12 +1055,14 @@ namespace Route4MeSDK
                         HttpMethodType.Put, content, false, true).ConfigureAwait(false);
 
                     initialRoute = res.Item1;
+                    if (initialRoute == null) return res;
                 }
             }
 
             #endregion
 
-            if (initialRoute == null) return null;
+            if (initialRoute == null || !HasRequiredAddressSnapshot(route, initialRoute, ref errorString))
+                return new Tuple<DataObjectRoute, string>(null, errorString);
 
             #region // Update Route Addresses
 
@@ -1076,6 +1113,9 @@ namespace Route4MeSDK
                             HttpMethodType.Put, content, false, false).ConfigureAwait(false);
                         var updatedAddress = res.Item1;
                         errorString = res.Item2;
+
+                        if (updatedAddress == null)
+                            return new Tuple<DataObjectRoute, string>(null, errorString);
 
                         updatedAddress.IsDepot = initialAddress.IsDepot;
                         updatedAddress.SequenceNo = initialAddress.SequenceNo;
