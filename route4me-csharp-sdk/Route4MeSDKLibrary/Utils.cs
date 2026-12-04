@@ -44,6 +44,9 @@ namespace Route4MeSDK
         /// </summary>
         public static T ReadObject<T>(this Stream stream)
         {
+            if (typeof(T) == typeof(Route4MeSDKLibrary.Managers.VehiclePageReadResponse))
+                return (T)(object)Route4MeSDKLibrary.Managers.VehiclePageReadResponse.Read(stream);
+
             var settings = new DataContractJsonSerializerSettings
             {
                 UseSimpleDictionaryFormat = true
