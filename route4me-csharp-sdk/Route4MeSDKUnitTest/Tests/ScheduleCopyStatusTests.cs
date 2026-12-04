@@ -113,6 +113,19 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(result.Item2, Is.Null);
         }
 
+        [TestCase(false, " \r\ntrue\t", true)]
+        [TestCase(true, " \r\ntrue\t", true)]
+        [TestCase(false, "\tfalse\r\n", false)]
+        [TestCase(true, "\tfalse\r\n", false)]
+        public async Task WhitespaceAroundTheBooleanPreservesTheCopyState(bool asynchronous, string json, bool copied)
+        {
+            _handler.Response = json;
+            var result = await Read(asynchronous);
+            Assert.That(result.Item2, Is.Null);
+            Assert.That(result.Item1, Is.Not.Null);
+            Assert.That(result.Item1.Status, Is.EqualTo(copied));
+        }
+
         [TestCase(false, "[]")]
         [TestCase(true, "[]")]
         [TestCase(false, "\"invalid\"")]
