@@ -1,0 +1,40 @@
+name: Route update workload correctness
+
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/RouteUpdates/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj'
+      - '.github/workflows/route-update-workloads.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  route-update-correctness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile the isolated benchmark project
+        shell: pwsh
+        run: |
+          dotnet build benchmarks/RouteUpdates/RouteUpdates.Benchmarks.csproj --configuration Release -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check workload output without measurements
+        shell: pwsh
+        run: |
+          $output = dotnet run --no-build --configuration Release --project benchmarks/RouteUpdates/RouteUpdates.Benchmarks.csproj -- --verify
+          if ($LASTEXITCODE -ne 0) { $output; exit $LASTEXITCODE }
+          $expected = 'Verified 216 public route updates and their request sequences.'
+          if (@($output | Where-Object { $_ -eq $expected }).Count -ne 1) { throw 'Missing exact functional verification result.' }
+          $output
