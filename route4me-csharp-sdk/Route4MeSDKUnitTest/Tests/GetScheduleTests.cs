@@ -16,6 +16,7 @@ using NUnit.Framework;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
+using Route4MeSDK.Examples;
 using Route4MeSDK.QueryTypes;
 
 using Route4MeSDKLibrary;
@@ -204,6 +205,158 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(error.Status, Is.False);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InnerTextIsNotReinterpreted(bool asyncMode)
+        {
+            AssertString(asyncMode, "not an inner JSON document");
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public void RepeatedScheduleFieldsKeepLastValue(int scenario)
+        {
+            var fields = new[] { "\"schedule\":\"{}\",\"schedule\":[]", "\"schedule\":[],\"SCHEDULE\":\"{}\"", "\"schedule\":[],\"schedule\":null", "\"schedule\":\"{}\",\"schedule\":null" }[scenario / 2];
+            _handler.Json = "{\"data\":[{" + fields + "}]}";
+            var actual = Read(scenario % 2 != 0);
+            Assert.That(actual.Item2, Is.Null);
+            Assert.That(actual.Item1.Data[0].ScheduleData != null, Is.EqualTo(scenario / 2 == 0));
+            Assert.That(actual.Item1.Data[0].ScheduleJson, Is.EqualTo(scenario / 2 == 1 ? "{}" : null));
+        }
+
+        [Test]
+        public void ReadOnlyTextDoesNotChangeOutboundMetadata()
+        {
+            _handler.Json = "{\"data\":[{\"name\":\"private-name\",\"schedule\":\"{}\"}]}";
+            var model = Read(false).Item1.Data[0];
+            Assert.That(typeof(Schedule).GetProperty(nameof(Schedule.ScheduleData)).PropertyType, Is.EqualTo(typeof(JArray)));
+            Assert.That(typeof(Schedule).GetProperty(nameof(Schedule.ScheduleJson)).GetSetMethod(), Is.Null);
+            var ordinary = new Schedule { Name = model.Name };
+            Assert.That(Serialize(model), Is.EqualTo(Serialize(ordinary)));
+            using (var actual = new MemoryStream())
+            using (var expected = new MemoryStream())
+            {
+                var serializer = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Schedule));
+                serializer.WriteObject(actual, model);
+                serializer.WriteObject(expected, ordinary);
+                Assert.That(actual.ToArray(), Is.EqualTo(expected.ToArray()));
+            }
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void ExampleReportsOnlyCounts(int scenario)
+        {
+            _handler.Json = scenario < 2 ? "{\"data\":[{\"name\":\"private-name\",\"schedule\":\"private-text\"}]}" : "{\"data\":[{\"schedule\":[]}]}";
+            const string rawUid = "private.v1 /?#+%東京";
+            var args = scenario % 2 == 0 ? new[] { "get-schedule", rawUid } : new[] { "get-schedule", rawUid, "--async" };
+            Assert.That(GetScheduleExample.Run(args), Is.Zero);
+            Assert.That(_handler.Uri.AbsolutePath, Is.EqualTo("/modules/api/v5.0/recurring-routes/schedules/" + Uri.EscapeDataString(rawUid)));
+            Assert.That(_handler.Requests, Is.EqualTo(1));
+            Assert.That(_handler.Uri.Query.Trim('?', '&'), Is.Empty);
+            Assert.That(_output.ToString(), Is.EqualTo(Lines("Schedules returned: 1", "Schedules with JSON text: " + (scenario < 2 ? 1 : 0), "Schedules with legacy arrays: " + (scenario < 2 ? 0 : 1))));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void ExampleDistinguishesAbsentAndEmptyData(int shape)
+        {
+            _handler.Json = new[] { "{}", "null", "{\"data\":null}", "{\"data\":[null]}", "{\"data\":[]}" }[shape];
+            Assert.That(GetScheduleExample.Run(new[] { "get-schedule", ScheduleId }), Is.EqualTo(shape == 4 ? 0 : 1));
+            Assert.That(_output.ToString(), Is.EqualTo(shape == 4 ? Lines("Schedules returned: 0", "Schedules with JSON text: 0", "Schedules with legacy arrays: 0") : Lines("The schedule could not be read.")));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        public void ExampleRejectsAmbiguousInput(int scenario)
+        {
+            var inputs = new[] { null, Array.Empty<string>(), new[] { "other", ScheduleId }, new[] { "get-schedule" }, new[] { "get-schedule", " " }, new[] { "get-schedule", "--async" }, new[] { "get-schedule", "." }, new[] { "get-schedule", ".." }, new[] { "get-schedule", "a\nb" }, new[] { "get-schedule", ScheduleId, "unexpected" } };
+            Assert.That(GetScheduleExample.Run(inputs[scenario]), Is.EqualTo(2));
+            Assert.That(_handler.Requests, Is.Zero);
+        }
+
+        [Test]
+        public void ExampleHelpNeedsNoKey()
+        {
+            Environment.SetEnvironmentVariable("ROUTE4ME_API_KEY", null);
+            Assert.That(GetScheduleExample.Run(new[] { "get-schedule", "--help" }), Is.Zero);
+            Assert.That(_handler.Requests, Is.Zero);
+        }
+
+        [Test]
+        public void ExampleMissingKeySendsNoRequest()
+        {
+            Environment.SetEnvironmentVariable("ROUTE4ME_API_KEY", null);
+            Assert.That(GetScheduleExample.Run(new[] { "get-schedule", ScheduleId }), Is.EqualTo(2));
+            Assert.That(_handler.Requests, Is.Zero);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ExampleDoesNotPrintHttpErrors(bool asyncMode)
+        {
+            _handler.Status = HttpStatusCode.BadRequest;
+            _handler.Json = "private-diagnostic";
+            var args = asyncMode ? new[] { "get-schedule", ScheduleId, "--async" } : new[] { "get-schedule", ScheduleId };
+            Assert.That(GetScheduleExample.Run(args), Is.EqualTo(1));
+            Assert.That(_output.ToString(), Is.EqualTo(Lines("The schedule could not be read.")));
+        }
+
+        private static string Lines(params string[] lines)
+        {
+            return string.Join(Environment.NewLine, lines) + Environment.NewLine;
+        }
+        [TestCase(false)]
+        [TestCase(true)]
+        public void MixedRepresentationsRemainIndependent(bool asyncMode)
+        {
+            _handler.Json = "{\"data\":[{\"schedule\":\"2026-01-01T00:00:00.000Z\"},{\"schedule\":[\"2026-01-01T00:00:00Z\"]},{\"schedule\":null},{}]}";
+            var actual = Read(asyncMode);
+            Assert.That(actual.Item2, Is.Null);
+            Assert.That(actual.Item1.Data[0].ScheduleJson, Is.EqualTo("2026-01-01T00:00:00.000Z"));
+            Assert.That(actual.Item1.Data[1].ScheduleData[0].Type, Is.EqualTo(JTokenType.Date));
+            Assert.That(actual.Item1.Data[1].ScheduleJson, Is.Null);
+            Assert.That(actual.Item1.Data[2].ScheduleData, Is.Null);
+            Assert.That(actual.Item1.Data[2].ScheduleJson, Is.Null);
+            Assert.That(actual.Item1.Data[3].ScheduleData, Is.Null);
+            Assert.That(actual.Item1.Data[3].ScheduleJson, Is.Null);
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public void EmptyAndBooleanBodiesMatchOriginalReader(int scenario)
+        {
+            _handler.Json = new[] { string.Empty, " \r\n ", "true", "false" }[scenario / 2];
+            var baseline = Read(scenario % 2 != 0, true);
+            var actual = Read(scenario % 2 != 0);
+            Assert.That(Serialize(actual.Item1), Is.EqualTo(Serialize(baseline.Item1)));
+            Assert.That(Serialize(actual.Item2), Is.EqualTo(Serialize(baseline.Item2)));
+        }
         private void AssertString(bool asyncMode, string text)
         {
             _handler.Json = new JObject { ["data"] = new JArray(new JObject { ["schedule"] = text, ["schedule_uid"] = ScheduleId }) }.ToString(Formatting.None);
