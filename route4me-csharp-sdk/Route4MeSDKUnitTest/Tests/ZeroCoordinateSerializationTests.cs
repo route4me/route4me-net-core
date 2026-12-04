@@ -133,135 +133,231 @@ namespace Route4MeSDKUnitTest.Tests
         public async Task LegacyOptimizationPreservesSuppliedCoordinatesAndUnrelatedFields(
             [Values] bool useAsync, [Values] bool includeOrigin, [Values] CollectionLocation location)
         {
-            var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
-            var cache = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
-            var cacheLock = holderType.GetField("SyncRoot", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
-            var origin = new Uri(R4MEInfrastructureSettings.ApiHost).GetLeftPart(UriPartial.Authority);
-            var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
-            object previousClient;
-            using (var handler = new CaptureHandler())
+            await WithCapturedRequest(async handler =>
             {
-                lock (cacheLock)
+                var manager = new Route4MeManager("unused-offline-key");
+                const decimal precise = 1234567890123456789.123456789m;
+                var points = new[]
                 {
-                    previousClient = cache[origin];
-                    cache.Remove(origin);
-                    Route4MeConfig.HttpMessageHandlerFactory = () => handler;
+                    new Address { AddressString = "Unlocated stop", Alias = "2026-12-03T09:00:00+00:00" },
+                    includeOrigin ? new Address { Latitude = 0, Longitude = 0 } : new Address(),
+                    new Address { Latitude = includeOrigin ? 0 : 1, Longitude = 12.5 },
+                    new Address { Latitude = -7.25, Longitude = includeOrigin ? 0 : 2 },
+                    JsonConvert.DeserializeObject<Address>(includeOrigin ? "{\"lat\":0,\"lng\":0}" : "{}"),
+                    null
+                };
+                var parameters = new OptimizationParameters { Parameters = new RouteParameters { RouteName = "Offline route" } };
+                if (location == CollectionLocation.Stops || location == CollectionLocation.AllCollections)
+                    parameters.Addresses = points;
+                if (location == CollectionLocation.Depots || location == CollectionLocation.AllCollections || location == CollectionLocation.OtherDepotData)
+                    parameters.Depots = points;
+                if (location == CollectionLocation.NestedDepots) parameters.Parameters.Depots = points;
+                if (location == CollectionLocation.MixedNestedDepots || location == CollectionLocation.AllCollections)
+                {
+                    var mixed = new object[points.Length + 2];
+                    Array.Copy(points, mixed, points.Length);
+                    mixed[points.Length] = "2026-12-03T09:00:00+00:00";
+                    mixed[points.Length + 1] = precise;
+                    parameters.Parameters.Depots = mixed;
                 }
 
-                try
+                if (location == CollectionLocation.OtherDepotData)
+                    parameters.Parameters.Depots = new object[] { "label\r\n{\"lat\":2}", precise };
+
+                if (location == CollectionLocation.CustomDepot)
                 {
-                    var manager = new Route4MeManager("unused-offline-key");
-                    const decimal precise = 1234567890123456789.123456789m;
-                    var points = new[]
-                    {
-                        new Address { AddressString = "Unlocated stop", Alias = "2026-12-03T09:00:00+00:00" },
-                        includeOrigin ? new Address { Latitude = 0, Longitude = 0 } : new Address(),
-                        new Address { Latitude = includeOrigin ? 0 : 1, Longitude = 12.5 },
-                        new Address { Latitude = -7.25, Longitude = includeOrigin ? 0 : 2 },
-                        JsonConvert.DeserializeObject<Address>(includeOrigin ? "{\"lat\":0,\"lng\":0}" : "{}"),
-                        null
-                    };
-                    var parameters = new OptimizationParameters { Parameters = new RouteParameters { RouteName = "Offline route" } };
-                    if (location == CollectionLocation.Stops || location == CollectionLocation.AllCollections)
-                        parameters.Addresses = points;
-                    if (location == CollectionLocation.Depots || location == CollectionLocation.AllCollections || location == CollectionLocation.OtherDepotData)
-                        parameters.Depots = points;
-                    if (location == CollectionLocation.NestedDepots) parameters.Parameters.Depots = points;
-                    if (location == CollectionLocation.MixedNestedDepots || location == CollectionLocation.AllCollections)
-                    {
-                        var mixed = new object[points.Length + 2];
-                        Array.Copy(points, mixed, points.Length);
-                        mixed[points.Length] = "2026-12-03T09:00:00+00:00";
-                        mixed[points.Length + 1] = precise;
-                        parameters.Parameters.Depots = mixed;
-                    }
-
-                    if (location == CollectionLocation.OtherDepotData)
-                        parameters.Parameters.Depots = new object[] { "label\r\n{\"lat\":2}", precise };
-
-                    if (location == CollectionLocation.CustomDepot)
-                    {
-                        var custom = new MultilineDepot();
-                        if (includeOrigin) custom.Latitude = 0;
-                        points[1] = custom;
-                        parameters.Depots = points;
-                    }
-
-                    DataObject response;
-                    if (useAsync)
-                    {
-                        var result = await manager.RunOptimizationAsync(parameters);
-                        Assert.That(result.Item2, Is.Empty);
-                        response = result.Item1;
-                    }
-                    else
-                    {
-                        response = manager.RunOptimization(parameters, out var error);
-                        Assert.That(error, Is.Empty);
-                    }
-
-                    Assert.That(response.OptimizationProblemId, Is.EqualTo("offline-optimization"));
-                    AssertCoordinates(Serialize(response.Addresses[0], "Default"), 0, 0);
-                    Assert.That(handler.RequestCount, Is.EqualTo(1));
-                    Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
-                    Assert.That(handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.ApiHost));
-                    Assert.That(handler.MediaType, Is.EqualTo("application/json"));
-                    JObject body;
-                    using (var reader = new JsonTextReader(new StringReader(handler.Body)))
-                    {
-                        reader.DateParseHandling = DateParseHandling.None;
-                        reader.FloatParseHandling = FloatParseHandling.Decimal;
-                        body = JObject.Load(reader);
-                    }
-                    Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Offline route"));
-                    if (parameters.Addresses != null) AssertPointArray((JArray)body["addresses"], includeOrigin, 6);
-                    else Assert.That(body.Property("addresses"), Is.Null);
-                    if (parameters.Depots != null) AssertPointArray((JArray)body["depots"], includeOrigin, 6);
-                    else Assert.That(body.Property("depots"), Is.Null);
-                    if (location == CollectionLocation.CustomDepot)
-                    {
-                        var custom = (JObject)body["depots"][1];
-                        Assert.That(custom.First.Path, Does.EndWith(".__type"));
-                        Assert.That((decimal)custom["cost"], Is.EqualTo(precise));
-                        Assert.That(handler.Body, Does.Contain(MultilineDepotConverter.Fields));
-                    }
-                    if (location == CollectionLocation.OtherDepotData)
-                    {
-                        var metadata = (JArray)body["parameters"]["depots"];
-                        Assert.That(metadata.Count, Is.EqualTo(2));
-                        Assert.That((string)metadata[0], Is.EqualTo("label\r\n{\"lat\":2}"));
-                        Assert.That((decimal)metadata[1], Is.EqualTo(precise));
-                    }
-                    else if (parameters.Parameters.Depots != null)
-                    {
-                        var nested = (JArray)body["parameters"]["depots"];
-                        AssertPointArray(nested, includeOrigin, parameters.Parameters.Depots.Length);
-                        if (nested.Count > 6)
-                        {
-                            Assert.That((string)nested[6], Is.EqualTo("2026-12-03T09:00:00+00:00"));
-                            Assert.That((decimal)nested[7], Is.EqualTo(precise));
-                        }
-                    }
-                    else Assert.That(((JObject)body["parameters"]).Property("depots"), Is.Null);
+                    var custom = new MultilineDepot();
+                    if (includeOrigin) custom.Latitude = 0;
+                    points[1] = custom;
+                    parameters.Depots = points;
                 }
-                finally
+
+                DataObject response;
+                if (useAsync)
                 {
-                    lock (cacheLock)
+                    var result = await manager.RunOptimizationAsync(parameters);
+                    Assert.That(result.Item2, Is.Empty);
+                    response = result.Item1;
+                }
+                else
+                {
+                    response = manager.RunOptimization(parameters, out var error);
+                    Assert.That(error, Is.Empty);
+                }
+
+                Assert.That(response.OptimizationProblemId, Is.EqualTo("offline-optimization"));
+                AssertCoordinates(Serialize(response.Addresses[0], "Default"), 0, 0);
+                Assert.That(handler.RequestCount, Is.EqualTo(1));
+                Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
+                Assert.That(handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.ApiHost));
+                Assert.That(handler.MediaType, Is.EqualTo("application/json"));
+                JObject body;
+                using (var reader = new JsonTextReader(new StringReader(handler.Body)))
+                {
+                    reader.DateParseHandling = DateParseHandling.None;
+                    reader.FloatParseHandling = FloatParseHandling.Decimal;
+                    body = JObject.Load(reader);
+                }
+                Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Offline route"));
+                if (parameters.Addresses != null) AssertPointArray((JArray)body["addresses"], includeOrigin, 6);
+                else Assert.That(body.Property("addresses"), Is.Null);
+                if (parameters.Depots != null) AssertPointArray((JArray)body["depots"], includeOrigin, 6);
+                else Assert.That(body.Property("depots"), Is.Null);
+                if (location == CollectionLocation.CustomDepot)
+                {
+                    var custom = (JObject)body["depots"][1];
+                    Assert.That(custom.First.Path, Does.EndWith(".__type"));
+                    Assert.That((decimal)custom["cost"], Is.EqualTo(precise));
+                    Assert.That(handler.Body, Does.Contain(MultilineDepotConverter.Fields));
+                }
+                if (location == CollectionLocation.OtherDepotData)
+                {
+                    var metadata = (JArray)body["parameters"]["depots"];
+                    Assert.That(metadata.Count, Is.EqualTo(2));
+                    Assert.That((string)metadata[0], Is.EqualTo("label\r\n{\"lat\":2}"));
+                    Assert.That((decimal)metadata[1], Is.EqualTo(precise));
+                }
+                else if (parameters.Parameters.Depots != null)
+                {
+                    var nested = (JArray)body["parameters"]["depots"];
+                    AssertPointArray(nested, includeOrigin, parameters.Parameters.Depots.Length);
+                    if (nested.Count > 6)
                     {
-                        var testClient = cache[origin];
-                        cache.Remove(origin);
-                        if (previousClient != null) cache.Add(origin, previousClient);
-                        Route4MeConfig.HttpMessageHandlerFactory = previousFactory;
-                        if (testClient != null)
-                            ((HttpClient)testClient.GetType().GetProperty("HttpClient").GetValue(testClient)).Dispose();
+                        Assert.That((string)nested[6], Is.EqualTo("2026-12-03T09:00:00+00:00"));
+                        Assert.That((decimal)nested[7], Is.EqualTo(precise));
                     }
                 }
-            }
+                else Assert.That(((JObject)body["parameters"]).Property("depots"), Is.Null);
+            });
         }
 
         [TestCase(false)]
         [TestCase(true)]
         public async Task OptimizationSerializationFailureMatchesTheExistingRequestHelper(bool useAsync)
+        {
+            await WithCapturedRequest(async handler =>
+            {
+                var manager = new Route4MeManager("unused-offline-key");
+                var parameters = new OptimizationParameters
+                {
+                    Addresses = new Address[] { new UnserializableAddress { Latitude = 0, Longitude = 0 } }
+                };
+                var baseline = manager.GetJsonObjectFromAPI<DataObject>(parameters,
+                    R4MEInfrastructureSettings.ApiHost, HttpMethodType.Post, out var baselineError);
+                Assert.That(baseline, Is.Null);
+                Assert.That(baselineError, Is.Not.Null.And.Not.Empty);
+
+                DataObject response;
+                string error;
+                if (useAsync)
+                {
+                    var result = await manager.RunOptimizationAsync(parameters);
+                    response = result.Item1;
+                    error = result.Item2;
+                }
+                else
+                {
+                    response = manager.RunOptimization(parameters, out error);
+                }
+
+                Assert.That(response, Is.Null);
+                Assert.That(error, Is.EqualTo(baselineError));
+                Assert.That(handler.RequestCount, Is.Zero);
+            });
+        }
+
+        public enum LegacyWrite { RouteUpdate, RouteDestinations, OptimizationDestinations, RouteOrders, OptimizationOrders, HybridDepots, Territories }
+
+        [Test]
+        public async Task LegacyWritesPreserveSuppliedCoordinates([Values] LegacyWrite operation, [Values] bool useAsync)
+        {
+            await WithCapturedRequest(async handler =>
+            {
+                var manager = new Route4MeManager("unused-offline-key");
+                var points = new[]
+                {
+                    new Address { AddressString = "Origin", Latitude = 0, Longitude = 0 },
+                    new Address { AddressString = "Unlocated" },
+                    new Address { Latitude = 0, Longitude = 12.5 },
+                    new Address { Latitude = -7.25, Longitude = 0 }
+                };
+                var route = new RouteParametersQuery { RouteId = "offline-route" };
+                var optimization = new OptimizationParameters { OptimizationProblemID = "offline-optimization" };
+                var options = new RouteParameters { RouteName = "Offline route" };
+                var endpoint = R4MEInfrastructureSettings.RouteHost;
+                var method = HttpMethod.Put;
+                var field = "addresses";
+                object response;
+                string error;
+                switch (operation)
+                {
+                    case LegacyWrite.RouteUpdate:
+                        route.Addresses = points;
+                        route.Depots = points;
+                        response = useAsync ? (await manager.UpdateRouteAsync(route)).Item1 : manager.UpdateRoute(route, out error);
+                        break;
+                    case LegacyWrite.RouteDestinations:
+                        response = useAsync ? (await manager.AddRouteDestinationsAsync(route.RouteId, points)).Item1 :
+                            manager.AddRouteDestinations(route.RouteId, points, out error);
+                        Assert.That(response, Is.EqualTo(new[] { 7 }));
+                        break;
+                    case LegacyWrite.OptimizationDestinations:
+                        endpoint = R4MEInfrastructureSettings.ApiHost;
+                        response = useAsync ? (await manager.AddOptimizationDestinationsAsync(optimization.OptimizationProblemID, points)).Item1 :
+                            manager.AddOptimizationDestinations(optimization.OptimizationProblemID, points, out error);
+                        Assert.That(response, Is.EqualTo(new long?[] { 7 }));
+                        break;
+                    case LegacyWrite.RouteOrders:
+                        response = useAsync ? (await manager.AddOrdersToRouteAsync(route, points, options)).Item1 :
+                            manager.AddOrdersToRoute(route, points, options, out error);
+                        break;
+                    case LegacyWrite.OptimizationOrders:
+                        endpoint = R4MEInfrastructureSettings.ApiHost;
+                        response = useAsync ? (await manager.AddOrdersToOptimizationAsync(optimization, points, options)).Item1 :
+                            manager.AddOrdersToOptimization(optimization, points, options, out error);
+                        break;
+                    case LegacyWrite.HybridDepots:
+                        endpoint = R4MEInfrastructureSettings.HybridDepots;
+                        method = HttpMethod.Post;
+                        field = "new_depots";
+                        var hybrid = new HybridDepotParameters { OptimizationProblemId = optimization.OptimizationProblemID, NewDepots = points };
+                        response = useAsync ? (await manager.AddDepotsToHybridOptimizationAsync(hybrid)).Item1 :
+                            manager.AddDepotsToHybridOptimization(hybrid, out error);
+                        Assert.That(response, Is.EqualTo(true));
+                        break;
+                    case LegacyWrite.Territories:
+                        endpoint = R4MEInfrastructureSettings.ApiHost;
+                        method = HttpMethod.Post;
+                        optimization.Addresses = points;
+                        handler.ResponseBody = "[" + handler.ResponseBody + "]";
+                        response = useAsync ? (await manager.RunOptimizationByOrderTerritoriesAsync(optimization)).Item1 :
+                            manager.RunOptimizationByOrderTerritories(optimization, out error);
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException(nameof(operation));
+                }
+
+                Assert.That(response, Is.Not.Null);
+                Assert.That(handler.RequestCount, Is.EqualTo(1));
+                Assert.That(handler.Method, Is.EqualTo(method));
+                Assert.That(handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(endpoint));
+                Assert.That(handler.MediaType, Is.EqualTo("application/json"));
+                var body = JObject.Parse(handler.Body);
+                var locations = (JArray)body[field];
+                Assert.That(locations.Count, Is.EqualTo(points.Length));
+                AssertCoordinates((JObject)locations[0], 0, 0);
+                Assert.That((string)locations[0]["address"], Is.EqualTo("Origin"));
+                AssertOmitted((JObject)locations[1]);
+                AssertCoordinates((JObject)locations[2], 0, 12.5);
+                AssertCoordinates((JObject)locations[3], -7.25, 0);
+                if (operation == LegacyWrite.RouteUpdate)
+                    Assert.That(JToken.DeepEquals(locations, body["depots"]), Is.True);
+                if (operation == LegacyWrite.RouteOrders || operation == LegacyWrite.OptimizationOrders)
+                    Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Offline route"));
+            });
+        }
+
+        private static async Task WithCapturedRequest(Func<CaptureHandler, Task> action)
         {
             var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
             var cache = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -280,32 +376,7 @@ namespace Route4MeSDKUnitTest.Tests
 
                 try
                 {
-                    var manager = new Route4MeManager("unused-offline-key");
-                    var parameters = new OptimizationParameters
-                    {
-                        Addresses = new Address[] { new UnserializableAddress { Latitude = 0, Longitude = 0 } }
-                    };
-                    var baseline = manager.GetJsonObjectFromAPI<DataObject>(parameters,
-                        R4MEInfrastructureSettings.ApiHost, HttpMethodType.Post, out var baselineError);
-                    Assert.That(baseline, Is.Null);
-                    Assert.That(baselineError, Is.Not.Null.And.Not.Empty);
-
-                    DataObject response;
-                    string error;
-                    if (useAsync)
-                    {
-                        var result = await manager.RunOptimizationAsync(parameters);
-                        response = result.Item1;
-                        error = result.Item2;
-                    }
-                    else
-                    {
-                        response = manager.RunOptimization(parameters, out error);
-                    }
-
-                    Assert.That(response, Is.Null);
-                    Assert.That(error, Is.EqualTo(baselineError));
-                    Assert.That(handler.RequestCount, Is.Zero);
+                    await action(handler);
                 }
                 finally
                 {
@@ -415,6 +486,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         private sealed class CaptureHandler : HttpMessageHandler
         {
+            public string ResponseBody { get; set; } = "{\"status\":true,\"optimization_problem_id\":\"offline-optimization\",\"addresses\":[{\"address\":\"Origin\",\"route_destination_id\":7,\"lat\":0,\"lng\":0}]}";
             public int RequestCount { get; private set; }
             public Uri Uri { get; private set; }
             public HttpMethod Method { get; private set; }
@@ -430,7 +502,7 @@ namespace Route4MeSDKUnitTest.Tests
                 MediaType = request.Content.Headers.ContentType?.MediaType;
                 return new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes("{\"optimization_problem_id\":\"offline-optimization\",\"addresses\":[{\"lat\":0,\"lng\":0}]}")))
+                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(ResponseBody)))
                 };
             }
         }
