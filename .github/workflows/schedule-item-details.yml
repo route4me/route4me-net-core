@@ -1,0 +1,63 @@
+name: Schedule item deletion details
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/schedule-item-details.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataContractResolver.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/StatusResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/DeleteScheduleItemsWithDetails.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ScheduleItemDetailsTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+
+permissions:
+  contents: read
+
+jobs:
+  schedule-item-details:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Compile the documented example without executing it
+        shell: pwsh
+        run: |
+          $guide = Get-Content -Raw 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/DeleteScheduleItemsWithDetails.md'
+          $blocks = [regex]::Matches($guide, '(?ms)^```csharp\r?\n(.*?)\r?\n```\r?$')
+          if ($blocks.Count -ne 1) { throw 'Expected one C# example.' }
+          $dir = Join-Path $env:RUNNER_TEMP 'ScheduleItemDetailsExample'
+          dotnet new console --framework net10.0 --no-restore --output $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.File]::WriteAllText((Join-Path $dir 'Program.cs'), $blocks[0].Groups[1].Value)
+          $project = Join-Path $dir 'ScheduleItemDetailsExample.csproj'
+          dotnet add $project reference route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify typed details and legacy status with in-memory handlers
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~ScheduleItemDetailsTests --logger 'trx;LogFileName=schedule-item-details.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/schedule-item-details.trx
+          $tests = @($trx.TestRun.Results.UnitTestResult)
+          $expected = @('CallerEncodedIdentifierIsPreserved(False)', 'CallerEncodedIdentifierIsPreserved(True)')
+          foreach ($scenario in 0..7) { $expected += "ReturnsTheDocumentedEnvelope($scenario)", "LegacyMethodsKeepStatusOnlyBehavior($scenario)" }
+          foreach ($scenario in 0..13) { $expected += "EmptyAndMissingValuesStayDistinct($scenario)" }
+          foreach ($scenario in 0..19) { $expected += "InvalidBodiesUseExistingErrorBoundary($scenario)" }
+          foreach ($scenario in 0..15) { $expected += "HttpFailuresCannotReturnScheduleDetails($scenario)" }
+          if ($tests.Count -ne 68 -or $expected.Count -ne 68) { throw 'Expected sixty-eight schedule item cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
