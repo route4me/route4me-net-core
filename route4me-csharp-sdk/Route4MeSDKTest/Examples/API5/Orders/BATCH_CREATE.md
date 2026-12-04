@@ -12,22 +12,32 @@ The example dispatches before the existing runner. No other example runs for thi
 
 The current SDK sends `POST /modules/api/v5.0/orders-platform/batch-create` with a JSON `data` array and bearer authentication. The [pinned PHP operation](https://github.com/route4me/route4me-php-sdk/blob/cae844c1b64852447acc6c50fe08b0c09ab909b6/src/Route4Me/V5/Orders/Orders.php#L397) uses the same resource, method and array shape and reads the returned `status` field. The SDK's public response also exposes `async`. No alternate endpoint or live availability is asserted.
 
-For ordinary typed orders, the existing SDK emits null `order_id` and `order_uuid` even when they are unset. Include that intent explicitly. For example, replace these illustrative addresses and aliases with your intended new records:
+The hosted request capture shows that this serializer path emits member/status defaults and omits null `order_id` and `order_uuid`. Include the intended values explicitly. For example, replace the illustrative member ID, addresses, aliases and status choices below with your intended new records. The example does not infer the meaning of a zero member ID or choose statuses for you:
 
 ```json
 {
   "data": [
     {
-      "order_id": null,
-      "order_uuid": null,
+      "member_id": 12345,
       "address_1": "Your first intended address",
-      "address_alias": "Your first order alias"
+      "address_alias": "Your first order alias",
+      "is_validated": false,
+      "is_pending": false,
+      "is_accepted": false,
+      "is_started": false,
+      "is_completed": false,
+      "last_status": 0
     },
     {
-      "order_id": null,
-      "order_uuid": null,
+      "member_id": 12345,
       "address_1": "Your second intended address",
-      "address_alias": "Your second order alias"
+      "address_alias": "Your second order alias",
+      "is_validated": false,
+      "is_pending": false,
+      "is_accepted": false,
+      "is_started": false,
+      "is_completed": false,
+      "last_status": 0
     }
   ]
 }
