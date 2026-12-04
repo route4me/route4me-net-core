@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -23,6 +23,7 @@ using Route4MeSDKLibrary.DataTypes.Internal;
 using Route4MeSDKLibrary.DataTypes.Internal.QueryTypes;
 using Route4MeSDKLibrary.DataTypes.Internal.Requests;
 using Route4MeSDKLibrary.DataTypes.Internal.Response;
+using Route4MeSDKLibrary.Managers;
 using Route4MeSDKLibrary.QueryTypes;
 
 using Address = Route4MeSDK.DataTypes.Address;
@@ -5619,25 +5620,27 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="vehParams"> The VehicleParameters type object as the query parameters </param>
         /// <param name="errorString"> out: Error as string </param>
-        /// <returns> The VehiclesPaginated type object containing an array of the vehicles</returns>
+        /// <returns>The vehicle array from a bare response or a paginated data envelope.</returns>
         [Obsolete("The method is obsolete, use the method VehicleManagerV5.GetVehicles instead.")]
         public Vehicle[] GetVehicles(VehicleParameters vehParams, out string errorString)
         {
-            return GetJsonObjectFromAPI<Vehicle[]>(vehParams, R4MEInfrastructureSettings.Vehicle_V4,
+            var response = GetJsonObjectFromAPI<LegacyVehicleListReadResponse>(vehParams, R4MEInfrastructureSettings.Vehicle_V4,
                 HttpMethodType.Get,
                 out errorString);
+            return response?.Data;
         }
 
         /// <summary>
         ///     Returns the array of the vehicles (deprecated)
         /// </summary>
         /// <param name="vehParams"> The VehicleParameters type object as the query parameters </param>
-        /// <returns> The VehiclesPaginated type object containing an array of the vehicles</returns>
+        /// <returns>The vehicle array from a bare response or a paginated data envelope, and any error.</returns>
         [Obsolete("The method is obsolete, use the method VehicleManagerV5.GetVehiclesAsync instead.")]
-        public Task<Tuple<Vehicle[], string>> GetVehiclesAsync(VehicleParameters vehParams)
+        public async Task<Tuple<Vehicle[], string>> GetVehiclesAsync(VehicleParameters vehParams)
         {
-            return GetJsonObjectFromAPIAsync<Vehicle[]>(vehParams, R4MEInfrastructureSettings.Vehicle_V4,
-                HttpMethodType.Get);
+            var response = await GetJsonObjectFromAPIAsync<LegacyVehicleListReadResponse>(vehParams, R4MEInfrastructureSettings.Vehicle_V4,
+                HttpMethodType.Get).ConfigureAwait(false);
+            return new Tuple<Vehicle[], string>(response.Item1?.Data, response.Item2);
         }
 
         /// <summary>

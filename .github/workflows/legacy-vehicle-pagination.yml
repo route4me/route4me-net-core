@@ -1,0 +1,54 @@
+name: Offline legacy vehicle pagination checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/legacy-vehicle-pagination.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/LegacyVehicleListReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/VehicleParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/LegacyVehiclePaginationTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-vehicle-pagination:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify legacy vehicle pagination without network calls
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~LegacyVehiclePaginationTests --logger 'trx;LogFileName=legacy-vehicle-pagination.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/legacy-vehicle-pagination.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('OriginalArrayDecoderCannotRecoverThePaginatedVehicle')
+          foreach ($wrapped in @('False', 'True')) {
+            foreach ($async in @('False', 'True')) {
+              $expected += "HttpFailureDoesNotReturnVehicles($wrapped,$async)"
+              foreach ($nonSeekable in @('False', 'True')) {
+                foreach ($unicode in @('False', 'True')) {
+                  $expected += "Contract_${wrapped}_${async}_${nonSeekable}_${unicode}"
+                }
+              }
+            }
+          }
+          foreach ($async in @('False', 'True')) {
+            $expected += 0..6 | ForEach-Object { "Legacy_${_}_${async}" }
+            $expected += 0..3 | ForEach-Object { "Envelope_${_}_${async}" }
+            $expected += 0..4 | ForEach-Object { "Invalid_${_}_${async}" }
+          }
+          if ($expected.Count -ne 53 -or $tests.Count -ne 53) { throw 'Expected all 53 legacy vehicle pagination cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
