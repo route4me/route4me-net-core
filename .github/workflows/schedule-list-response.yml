@@ -1,0 +1,83 @@
+name: Offline schedule list response
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/schedule-list-response.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/ScheduleReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ScheduleListResponseTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  schedule-list-response:
+    name: list-${{ matrix.example }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [current, pinned-335]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile only the pinned list example for integration
+        if: matrix.example == 'pinned-335'
+        shell: pwsh
+        run: |
+          git fetch --no-tags --depth=1 origin 176300bde211b06a5f361e2f9c642b90f5ca66d5
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git restore --source=176300bde211b06a5f361e2f9c642b90f5ca66d5 -- route4me-csharp-sdk/Route4MeSDKTest/Examples/Schedules/SchedulesListExample.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          $text = [IO.File]::ReadAllText($project)
+          $text = $text.Replace('<IsPackable>false</IsPackable>', '<IsPackable>false</IsPackable><DefineConstants>$(DefineConstants);SCHEDULE_LIST_EXAMPLE_INTEGRATION</DefineConstants>')
+          $text = $text.Replace('</Project>', '<ItemGroup><Compile Include="..\Route4MeSDKTest\Examples\Schedules\SchedulesListExample.cs" Link="Examples\SchedulesListExample.cs" /></ItemGroup></Project>')
+          [IO.File]::WriteAllText($project, $text)
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check collection decoding with an in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~ScheduleListResponseTests --logger 'trx;LogFileName=schedule-list.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/schedule-list.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('MixedCollectionRepresentations(False)', 'MixedCollectionRepresentations(True)', 'RequestShapeRemainsUnchanged(False)', 'RequestShapeRemainsUnchanged(True)')
+          foreach ($scenario in 0..7) { $expected += "CanonicalCollectionTextPreserved($scenario)" }
+          foreach ($scenario in 0..15) { $expected += "OriginalBodiesRemainCompatible($scenario)" }
+          foreach ($scenario in 0..11) { $expected += "InvalidBodiesRetainErrorContract($scenario)" }
+          foreach ($scenario in 0..3) { $expected += "HttpFailureMatchesOriginal($scenario)" }
+          $count = 44
+          if ('${{ matrix.example }}' -eq 'pinned-335') {
+            $count = 48
+            foreach ($scenario in 0..3) { $expected += "PinnedListExampleUsesCollectionReader($scenario)" }
+          }
+          if ($tests.Count -ne $count -or $expected.Count -ne $count) { throw "Expected $count schedule list cases." }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  schedule-list-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline schedule list quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
