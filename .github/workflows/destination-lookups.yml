@@ -1,0 +1,51 @@
+name: Offline destination lookup examples
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/destination-lookups.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteDestinationsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/RouteDestinations/**'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/RouteDestinations/DestinationLookupExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/RouteDestinations/DESTINATION_LOOKUPS.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DestinationLookupExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  destination-lookups:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the exact lookup examples with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~DestinationLookupExampleTests --logger 'trx;LogFileName=destination-lookups.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/destination-lookups.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('HelpNeedsNoKeyAndSendsNoRequest')
+          foreach ($method in @('ReadsLabelWithoutPrivateOutput', 'ReadsOrderWithoutPrivateOutput', 'EmptyOrderResultsHaveZeroCounts', 'MissingLabelFieldsAreReportedAsAbsent', 'RawOrderIdentifierIsEncodedOnce', 'MissingCredentialsSendNoRequest')) {
+            $expected += "${method}(False)", "${method}(True)"
+          }
+          foreach ($shape in 0..2) { $expected += "MissingOrderItemsAreNotReportedAsZero($shape,False)", "MissingOrderItemsAreNotReportedAsZero($shape,True)" }
+          foreach ($method in @('HttpFailureDoesNotPrintPrivateResponse', 'MalformedResponseUsesGenericFailure', 'NullResponseUsesGenericFailure')) {
+            $expected += 0..3 | ForEach-Object { "$method($_)" }
+          }
+          $expected += 0..9 | ForEach-Object { "InvalidArgumentsSendNoRequests($_)" }
+          if ($tests.Count -ne 41 -or $expected.Count -ne 41) { throw 'Expected forty-one destination lookup cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
