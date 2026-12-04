@@ -1,5 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\RouteDestinations\RouteDestinationDeletionExample.cs" Link="Examples\RouteDestinationDeletionExample.cs" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
 
