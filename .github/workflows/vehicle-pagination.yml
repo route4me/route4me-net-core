@@ -1,8 +1,6 @@
 name: Offline vehicle pagination checks
 
 on:
-  push:
-    branches: ['fix/offline-vehicle-pagination-225']
   pull_request:
     paths:
       - '.github/workflows/vehicle-pagination.yml'
