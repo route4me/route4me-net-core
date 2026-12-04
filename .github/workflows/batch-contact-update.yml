@@ -1,0 +1,83 @@
+name: Offline batch contact updates
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/batch-contact-update.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/BatchContactUpdateResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/BatchContactUpdateExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/BATCH_UPDATE.md'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/BatchContactUpdateTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  batch-contact-update:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the real example project without running other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Verify update response compatibility and the compiled example with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.BatchContactUpdateTests' --logger 'trx;LogFileName=batch-contact-update.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/batch-contact-update.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $sdkGroups = @{ Envelope = 4; Legacy = 4; Normalizer = 2; State = 6; Invalid = 8; Http = 5 }
+          $exampleGroups = @{ Example = 3; Unavailable = 5; File = 10 }
+          $expected = @(
+            foreach ($group in $sdkGroups.GetEnumerator()) {
+              foreach ($scenario in 0..($group.Value - 1)) {
+                foreach ($mode in 0..3) { "$($group.Key)_${scenario}_${mode}" }
+              }
+            }
+            foreach ($group in $exampleGroups.GetEnumerator()) {
+              foreach ($scenario in 0..($group.Value - 1)) {
+                foreach ($mode in 0..1) { "$($group.Key)_${scenario}_${mode}" }
+              }
+            }
+            'MissingKeyMakesNoRequest(0)'
+            'MissingKeyMakesNoRequest(1)'
+            foreach ($scenario in 0..5) { "MissingConfirmationOrInvalidArgumentsMakeNoRequest($scenario)" }
+            'HelpNeedsNoKeyOrRequest'
+          )
+          if ($tests.Count -ne 161 -or $expected.Count -ne 161) { throw 'Expected all 161 batch contact update cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  batch-contact-update-quality:
+    # The standard quality workflow targets master; this dependency PR needs the same hosted checks.
+    if: github.base_ref != 'master'
+    name: Offline batch contact updates quality
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true

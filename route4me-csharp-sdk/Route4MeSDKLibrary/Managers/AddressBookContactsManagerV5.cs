@@ -519,12 +519,13 @@ namespace Route4MeSDKLibrary.Managers
         {
             contactsParams.PrepareForSerialization();
 
-            return GetJsonObjectFromAPI<AddressBookContact[]>(contactsParams,
+            var text = GetJsonObjectFromAPI<string>(contactsParams,
                 R4MEInfrastructureSettingsV5.ContactsUpdateMultiple,
                 HttpMethodType.Put,
-                false,
                 true,
+                false,
                 out resultResponse);
+            return resultResponse == null ? BatchContactUpdateResponse.Read(text, out resultResponse) : null;
         }
 
         /// <summary>
@@ -534,14 +535,16 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>Created address book contact</returns>
         public async Task<Tuple<AddressBookContact[], ResultResponse>> BatchUpdateAddressBookContactAsync(AddressBookContactMultiple contactsParams)
         {
-            var result = await GetJsonObjectFromAPIAsync<AddressBookContact[]>(contactsParams,
+            var result = await GetJsonObjectFromAPIAsync<string>(contactsParams,
                 R4MEInfrastructureSettingsV5.ContactsUpdateMultiple,
                 HttpMethodType.Put,
                 null,
-                true,
-                false).ConfigureAwait(false);
+                false,
+                true).ConfigureAwait(false);
 
-            return new Tuple<AddressBookContact[], ResultResponse>(result.Item1, result.Item2);
+            if (result.Item2 != null) return Tuple.Create<AddressBookContact[], ResultResponse>(null, result.Item2);
+            var contacts = BatchContactUpdateResponse.Read(result.Item1, out var error);
+            return Tuple.Create(contacts, error);
         }
 
         /// <summary>
