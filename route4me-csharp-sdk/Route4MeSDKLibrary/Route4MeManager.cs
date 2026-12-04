@@ -13,7 +13,7 @@ using fastJSON;
 
 using Microsoft.Extensions.Logging;
 
-using Newtonsoft.Json.Linq;
+using Newtonsoft.Json;
 
 using Route4MeSDK.DataTypes;
 using Route4MeSDK.DataTypes.V5;
@@ -92,19 +92,14 @@ namespace Route4MeSDK
         {
             optimizationParameters?.PrepareVehicleId();
 
-            if (!TryCreateOptimizationCoordinateContent(optimizationParameters, out var content, out errorString))
-                return null;
+            var result = GetJsonObjectFromAPI<DataObject>(optimizationParameters,
+                R4MEInfrastructureSettings.ApiHost,
+                HttpMethodType.Post,
+                false,
+                true,
+                out errorString);
 
-            using (content)
-            {
-                return GetJsonObjectFromAPI<DataObject>(optimizationParameters,
-                    R4MEInfrastructureSettings.ApiHost,
-                    HttpMethodType.Post,
-                    content,
-                    false,
-                    true,
-                    out errorString);
-            }
+            return result;
         }
 
         /// <summary>
@@ -119,112 +114,10 @@ namespace Route4MeSDK
         {
             optimizationParameters?.PrepareVehicleId();
 
-            return RunOptimizationWithCoordinateContentAsync(optimizationParameters);
+            return GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
+                R4MEInfrastructureSettings.ApiHost,
+                HttpMethodType.Post, null, false, true);
         }
-
-        private async Task<Tuple<DataObject, string>> RunOptimizationWithCoordinateContentAsync(
-            OptimizationParameters optimizationParameters)
-        {
-            if (!TryCreateOptimizationCoordinateContent(optimizationParameters, out var content, out var errorString))
-                return new Tuple<DataObject, string>(null, errorString);
-
-            using (content)
-            {
-                return await GetJsonObjectFromAPIAsync<DataObject>(optimizationParameters,
-                    R4MEInfrastructureSettings.ApiHost,
-                    HttpMethodType.Post, content, false, true).ConfigureAwait(false);
-            }
-        }
-
-        private static bool TryCreateOptimizationCoordinateContent(OptimizationParameters parameters,
-            out HttpContent content, out string errorString)
-        {
-            content = null;
-            errorString = null;
-            try
-            {
-                content = CreateOptimizationCoordinateContent(parameters);
-                return true;
-            }
-            catch (HttpListenerException e)
-            {
-                errorString = e.Message + " --- ";
-            }
-            catch (Exception e)
-            {
-                // Match the error result produced by the existing request helper.
-                errorString = e is AggregateException ? e.InnerException.Message : e.Message;
-            }
-
-            return false;
-        }
-
-        private static HttpContent CreateOptimizationCoordinateContent(OptimizationParameters parameters)
-        {
-            bool NeedsZero(Address address) => address != null && address.ShouldSerializeLatitude() &&
-                (address.Latitude == 0 || address.Longitude == 0);
-
-            if (parameters?.Addresses?.Any(NeedsZero) != true && parameters?.Depots?.Any(NeedsZero) != true)
-                return null;
-
-            var json = R4MeUtils.SerializeObjectToJson(parameters);
-            StringBuilder output = null;
-            var copied = 0;
-            var line = 1;
-            var lineStart = 0;
-            using (var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(json)))
-            {
-                reader.DateParseHandling = Newtonsoft.Json.DateParseHandling.None;
-                while (reader.Read())
-                {
-                    if (reader.TokenType != Newtonsoft.Json.JsonToken.StartArray || reader.Depth != 1) continue;
-                    Address[] locations;
-                    switch (reader.Path)
-                    {
-                        case "addresses": locations = parameters.Addresses; break;
-                        case "depots": locations = parameters.Depots; break;
-                        default: continue;
-                    }
-
-                    var index = 0;
-                    while (reader.Read() && reader.TokenType != Newtonsoft.Json.JsonToken.EndArray)
-                    {
-                        var address = locations[index++];
-                        if (!NeedsZero(address) || reader.TokenType != Newtonsoft.Json.JsonToken.StartObject)
-                        {
-                            reader.Skip();
-                            continue;
-                        }
-
-                        var item = JObject.Load(reader);
-                        var latitudeMissing = address.Latitude == 0 && item.Property("lat") == null;
-                        var longitudeMissing = address.Longitude == 0 && item.Property("lng") == null;
-                        if (!latitudeMissing && !longitudeMissing) continue;
-
-                        // Append only missing members. Rewriting the JSON tree would round unrelated decimal values.
-                        while (line < reader.LineNumber)
-                        {
-                            var end = json.IndexOfAny(JsonLineBreaks, lineStart);
-                            lineStart = end + (json[end] == '\r' && end + 1 < json.Length && json[end + 1] == '\n' ? 2 : 1);
-                            line++;
-                        }
-                        var close = lineStart + reader.LinePosition - 1;
-                        if (output == null) output = new StringBuilder(json.Length);
-                        output.Append(json, copied, close - copied);
-                        if (item.HasValues) output.Append(',');
-                        if (latitudeMissing) output.Append("\"lat\":0.0");
-                        if (latitudeMissing && longitudeMissing) output.Append(',');
-                        if (longitudeMissing) output.Append("\"lng\":0.0");
-                        copied = close;
-                    }
-                }
-            }
-
-            var body = output == null ? json : output.Append(json, copied, json.Length - copied).ToString();
-            return new StringContent(body, Encoding.UTF8, "application/json");
-        }
-
-        private static readonly char[] JsonLineBreaks = { '\r', '\n' };
 
         /// <summary>
         ///     Generates optimized routes by order territories.
@@ -6591,6 +6484,100 @@ namespace Route4MeSDK
 
         #region Generic Methods
 
+        private static string SerializeRequestBody(GenericParameters request)
+        {
+            var json = R4MeUtils.SerializeObjectToJson(request);
+            switch (request)
+            {
+                case OptimizationParameters optimization:
+                    return RestoreZeroCoordinates(json, optimization.Addresses, optimization.Depots);
+                case RouteParametersQuery route:
+                    return RestoreZeroCoordinates(json, route.Addresses, route.Depots);
+                case AddRouteDestinationRequest destinations:
+                    return RestoreZeroCoordinates(json, destinations.Addresses);
+                case AddOrdersToRouteRequest routeOrders:
+                    return RestoreZeroCoordinates(json, routeOrders.Addresses);
+                case AddOrdersToOptimizationRequest optimizationOrders:
+                    return RestoreZeroCoordinates(json, optimizationOrders.Addresses);
+                case HybridDepotParameters hybrid:
+                    return RestoreZeroCoordinates(json, null, hybrid.NewDepots, "new_depots");
+                default:
+                    return json;
+            }
+        }
+
+        private static string RestoreZeroCoordinates(string json, Address[] addresses, Address[] depots = null,
+            string depotProperty = "depots")
+        {
+            bool NeedsZero(Address address) => address != null && address.ShouldSerializeLatitude() &&
+                (address.Latitude == 0 || address.Longitude == 0);
+
+            if (addresses?.Any(NeedsZero) != true && depots?.Any(NeedsZero) != true) return json;
+
+            StringBuilder output = null;
+            var copied = 0;
+            var line = 1;
+            var lineStart = 0;
+            using (var reader = new JsonTextReader(new StringReader(json)))
+            {
+                reader.DateParseHandling = DateParseHandling.None;
+                while (reader.Read())
+                {
+                    if (reader.TokenType != JsonToken.StartArray || reader.Depth != 1) continue;
+                    Address[] locations;
+                    if (reader.Path == "addresses") locations = addresses;
+                    else if (reader.Path == depotProperty) locations = depots;
+                    else continue;
+                    if (locations == null) continue;
+
+                    var index = 0;
+                    while (reader.Read() && reader.TokenType != JsonToken.EndArray)
+                    {
+                        var address = locations[index++];
+                        if (!NeedsZero(address) || reader.TokenType != JsonToken.StartObject)
+                        {
+                            reader.Skip();
+                            continue;
+                        }
+
+                        var depth = reader.Depth;
+                        var hasMembers = false;
+                        var latitudeMissing = address.Latitude == 0;
+                        var longitudeMissing = address.Longitude == 0;
+                        while (reader.Read() && !(reader.Depth == depth && reader.TokenType == JsonToken.EndObject))
+                        {
+                            if (reader.Depth != depth + 1 || reader.TokenType != JsonToken.PropertyName) continue;
+                            hasMembers = true;
+                            var name = (string)reader.Value;
+                            if (name == "lat") latitudeMissing = false;
+                            if (name == "lng") longitudeMissing = false;
+                        }
+                        if (!latitudeMissing && !longitudeMissing) continue;
+
+                        // Append only missing members. Rewriting the JSON tree would round unrelated decimal values.
+                        while (line < reader.LineNumber)
+                        {
+                            var end = json.IndexOfAny(JsonLineBreaks, lineStart);
+                            lineStart = end + (json[end] == '\r' && end + 1 < json.Length && json[end + 1] == '\n' ? 2 : 1);
+                            line++;
+                        }
+                        var close = lineStart + reader.LinePosition - 1;
+                        if (output == null) output = new StringBuilder(json.Length);
+                        output.Append(json, copied, close - copied);
+                        if (hasMembers) output.Append(',');
+                        if (latitudeMissing) output.Append("\"lat\":0.0");
+                        if (latitudeMissing && longitudeMissing) output.Append(',');
+                        if (longitudeMissing) output.Append("\"lng\":0.0");
+                        copied = close;
+                    }
+                }
+            }
+
+            return output == null ? json : output.Append(json, copied, json.Length - copied).ToString();
+        }
+
+        private static readonly char[] JsonLineBreaks = { '\r', '\n' };
+
         public string GetStringResponseFromAPI(GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
@@ -6738,7 +6725,7 @@ namespace Route4MeSDK
                                 }
                                 else
                                 {
-                                    var jsonString = R4MeUtils.SerializeObjectToJson(optimizationParameters);
+                                    var jsonString = SerializeRequestBody(optimizationParameters);
                                     content = new StringContent(jsonString);
                                     content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                                 }
@@ -6915,7 +6902,7 @@ namespace Route4MeSDK
                                 }
                                 else
                                 {
-                                    var jsonString = R4MeUtils.SerializeObjectToJson(optimizationParameters);
+                                    var jsonString = SerializeRequestBody(optimizationParameters);
                                     content = new StringContent(jsonString);
                                     content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                                 }
