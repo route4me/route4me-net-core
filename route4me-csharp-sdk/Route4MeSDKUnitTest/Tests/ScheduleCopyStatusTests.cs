@@ -6,6 +6,8 @@ using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Newtonsoft.Json;
+
 using NUnit.Framework;
 
 using Route4MeSDK;
@@ -142,6 +144,15 @@ namespace Route4MeSDKUnitTest.Tests
             if (asynchronous) return await manager.IsRouteScheduleCopiedAsync("route-id");
             var status = manager.IsRouteScheduleCopied("route-id", out var error);
             return Tuple.Create(status, error);
+        }
+
+        [Test]
+        public void StandaloneStatusResponseRetainsItsObjectContract()
+        {
+            Assert.Throws<JsonSerializationException>(() => JsonConvert.DeserializeObject<StatusResponse>("true"));
+            var original = JsonConvert.DeserializeObject<StatusResponse>("{\"status\":false,\"status_code\":200}");
+            Assert.That(original.Status, Is.False);
+            Assert.That(original.StatusCode, Is.EqualTo(200));
         }
 
         private sealed class CopyHandler : HttpMessageHandler
