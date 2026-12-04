@@ -232,8 +232,8 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
-        [Test(TestName = "StringOverloadControl")]
-        public void PublicStringOverloadStillDoesNotNormalizeBareBooleans()
+        [Test]
+        public void StringOverloadControl()
         {
             Assert.Throws<JsonSerializationException>(() => R4MeUtils.ReadObjectNew<Route4MeSDK.DataTypes.V5.StatusResponse>("true"));
         }
