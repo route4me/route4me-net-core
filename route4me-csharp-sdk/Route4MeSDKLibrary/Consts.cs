@@ -252,6 +252,9 @@ namespace Route4MeSDK
 
         public const string ContactHost = MainHost + "/address-book";
 
+        /// <summary>Read contacts matching V5 address-book group rules.</summary>
+        public const string ContactsFilterByGroupRules = ContactHost + "/groups/filter/all";
+
         public const string ContactsGetAll = ContactHost + "/addresses/index/all";
         public const string ContactsGetAllPaginated = ContactHost + "/addresses/index/pagination";
         public const string ContactsGetClusters = ContactHost + "/addresses/index/clustering";
