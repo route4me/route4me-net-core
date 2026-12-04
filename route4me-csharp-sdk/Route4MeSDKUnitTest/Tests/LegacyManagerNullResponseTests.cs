@@ -156,6 +156,43 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(_handler.Method, Is.Null);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task GetRouteKeepsValidQueries(bool asynchronous)
+        {
+            _handler.Body = "{\"route_id\":\"route-id\"}";
+            var manager = new Route4MeManager("fixture");
+            var query = new RouteParametersQuery { RouteId = "route-id" };
+            var route = asynchronous ? (await manager.GetRouteAsync(query)).Item1 : manager.GetRoute(query, out _);
+            Assert.That(route.RouteId, Is.EqualTo("route-id"));
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task GetRoutesKeepsValidQueries(bool asynchronous)
+        {
+            _handler.Body = "[{\"route_id\":\"route-id\"}]";
+            var manager = new Route4MeManager("fixture");
+            var query = new RouteParametersQuery { Limit = 1 };
+            var routes = asynchronous ? (await manager.GetRoutesAsync(query)).Item1 : manager.GetRoutes(query, out _);
+            Assert.That(routes.Length, Is.EqualTo(1));
+            Assert.That(routes[0].RouteId, Is.EqualTo("route-id"));
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task UpdateRouteKeepsValidQueries(bool asynchronous)
+        {
+            _handler.Body = "{\"route_id\":\"route-id\"}";
+            var manager = new Route4MeManager("fixture");
+            var query = new RouteParametersQuery { RouteId = "route-id" };
+            var route = asynchronous ? (await manager.UpdateRouteAsync(query)).Item1 : manager.UpdateRoute(query, out _);
+            Assert.That(route.RouteId, Is.EqualTo("route-id"));
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Put));
+        }
+
         public enum Mutation
         {
             MoveDestination,
