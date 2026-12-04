@@ -58,6 +58,7 @@ jobs:
 
   order-groups-quality:
     # The standard quality workflow targets master; this dependency PR needs the same hosted checks.
+    if: github.base_ref != 'master'
     name: Offline order groups quality
     runs-on: windows-latest
     timeout-minutes: 15
