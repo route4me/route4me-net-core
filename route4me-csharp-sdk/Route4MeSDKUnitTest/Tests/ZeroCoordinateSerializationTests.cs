@@ -127,11 +127,11 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
-        [TestCase(false, false)]
-        [TestCase(true, false)]
-        [TestCase(false, true)]
-        [TestCase(true, true)]
-        public async Task LegacyOptimizationPreservesSuppliedCoordinatesAndUnrelatedFields(bool useAsync, bool includeOrigin)
+        public enum CollectionLocation { Stops, Depots, NestedDepots, MixedNestedDepots, AllCollections }
+
+        [Test]
+        public async Task LegacyOptimizationPreservesSuppliedCoordinatesAndUnrelatedFields(
+            [Values] bool useAsync, [Values] bool includeOrigin, [Values] CollectionLocation location)
         {
             var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
             var cache = (IDictionary)holderType.GetField("HttpClientWrappers", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
@@ -151,19 +151,31 @@ namespace Route4MeSDKUnitTest.Tests
                 try
                 {
                     var manager = new Route4MeManager("unused-offline-key");
-                    var parameters = new OptimizationParameters
+                    const decimal precise = 1234567890123456789.123456789m;
+                    var points = new[]
                     {
-                        Parameters = new RouteParameters { RouteName = "Offline route" },
-                        Addresses = new[]
-                        {
-                            new Address { AddressString = "Unlocated stop", Alias = "2026-12-03T09:00:00+00:00" },
-                            includeOrigin ? new Address { Latitude = 0, Longitude = 0 } : new Address(),
-                            new Address { Latitude = includeOrigin ? 0 : 1, Longitude = 12.5 },
-                            new Address { Latitude = -7.25, Longitude = includeOrigin ? 0 : 2 },
-                            JsonConvert.DeserializeObject<Address>(includeOrigin ? "{\"lat\":0,\"lng\":0}" : "{}"),
-                            null
-                        }
+                        new Address { AddressString = "Unlocated stop", Alias = "2026-12-03T09:00:00+00:00" },
+                        includeOrigin ? new Address { Latitude = 0, Longitude = 0 } : new Address(),
+                        new Address { Latitude = includeOrigin ? 0 : 1, Longitude = 12.5 },
+                        new Address { Latitude = -7.25, Longitude = includeOrigin ? 0 : 2 },
+                        JsonConvert.DeserializeObject<Address>(includeOrigin ? "{\"lat\":0,\"lng\":0}" : "{}"),
+                        null
                     };
+                    var parameters = new OptimizationParameters { Parameters = new RouteParameters { RouteName = "Offline route" } };
+                    if (location == CollectionLocation.Stops || location == CollectionLocation.AllCollections)
+                        parameters.Addresses = points;
+                    if (location == CollectionLocation.Depots || location == CollectionLocation.AllCollections)
+                        parameters.Depots = points;
+                    if (location == CollectionLocation.NestedDepots) parameters.Parameters.Depots = points;
+                    if (location == CollectionLocation.MixedNestedDepots || location == CollectionLocation.AllCollections)
+                    {
+                        var mixed = new object[points.Length + 2];
+                        Array.Copy(points, mixed, points.Length);
+                        mixed[points.Length] = "2026-12-03T09:00:00+00:00";
+                        mixed[points.Length + 1] = precise;
+                        parameters.Parameters.Depots = mixed;
+                    }
+
                     DataObject response;
                     if (useAsync)
                     {
@@ -187,28 +199,25 @@ namespace Route4MeSDKUnitTest.Tests
                     using (var reader = new JsonTextReader(new StringReader(handler.Body)))
                     {
                         reader.DateParseHandling = DateParseHandling.None;
+                        reader.FloatParseHandling = FloatParseHandling.Decimal;
                         body = JObject.Load(reader);
                     }
                     Assert.That((string)body["parameters"]["route_name"], Is.EqualTo("Offline route"));
-                    var addresses = (JArray)body["addresses"];
-                    Assert.That(addresses.Count, Is.EqualTo(6));
-                    AssertOmitted((JObject)addresses[0]);
-                    Assert.That((string)addresses[0]["address"], Is.EqualTo("Unlocated stop"));
-                    Assert.That((string)addresses[0]["alias"], Is.EqualTo("2026-12-03T09:00:00+00:00"));
-                    if (includeOrigin)
+                    if (parameters.Addresses != null) AssertPointArray((JArray)body["addresses"], includeOrigin, 6);
+                    else Assert.That(body.Property("addresses"), Is.Null);
+                    if (parameters.Depots != null) AssertPointArray((JArray)body["depots"], includeOrigin, 6);
+                    else Assert.That(body.Property("depots"), Is.Null);
+                    if (parameters.Parameters.Depots != null)
                     {
-                        AssertCoordinates((JObject)addresses[1], 0, 0);
-                        AssertCoordinates((JObject)addresses[4], 0, 0);
+                        var nested = (JArray)body["parameters"]["depots"];
+                        AssertPointArray(nested, includeOrigin, parameters.Parameters.Depots.Length);
+                        if (nested.Count > 6)
+                        {
+                            Assert.That((string)nested[6], Is.EqualTo("2026-12-03T09:00:00+00:00"));
+                            Assert.That((decimal)nested[7], Is.EqualTo(precise));
+                        }
                     }
-                    else
-                    {
-                        AssertOmitted((JObject)addresses[1]);
-                        AssertOmitted((JObject)addresses[4]);
-                    }
-
-                    AssertCoordinates((JObject)addresses[2], includeOrigin ? 0 : 1, 12.5);
-                    AssertCoordinates((JObject)addresses[3], -7.25, includeOrigin ? 0 : 2);
-                    Assert.That(addresses[5].Type, Is.EqualTo(JTokenType.Null));
+                    else Assert.That(((JObject)body["parameters"]).Property("depots"), Is.Null);
                 }
                 finally
                 {
@@ -293,6 +302,28 @@ namespace Route4MeSDKUnitTest.Tests
         {
             [DataMember(Name = "unserializable")]
             public string Unserializable => throw new InvalidOperationException("Cannot serialize the fixture address.");
+        }
+
+        private static void AssertPointArray(JArray addresses, bool includeOrigin, int count)
+        {
+            Assert.That(addresses.Count, Is.EqualTo(count));
+            AssertOmitted((JObject)addresses[0]);
+            Assert.That((string)addresses[0]["address"], Is.EqualTo("Unlocated stop"));
+            Assert.That((string)addresses[0]["alias"], Is.EqualTo("2026-12-03T09:00:00+00:00"));
+            if (includeOrigin)
+            {
+                AssertCoordinates((JObject)addresses[1], 0, 0);
+                AssertCoordinates((JObject)addresses[4], 0, 0);
+            }
+            else
+            {
+                AssertOmitted((JObject)addresses[1]);
+                AssertOmitted((JObject)addresses[4]);
+            }
+
+            AssertCoordinates((JObject)addresses[2], includeOrigin ? 0 : 1, 12.5);
+            AssertCoordinates((JObject)addresses[3], -7.25, includeOrigin ? 0 : 2);
+            Assert.That(addresses[5].Type, Is.EqualTo(JTokenType.Null));
         }
 
         private static JObject Serialize(Address address, string serializer)
