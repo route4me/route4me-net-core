@@ -1,0 +1,78 @@
+name: Offline address clustering
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/address-clustering.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataContractResolver.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/AddressBookContact/**'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/AddressBookClusteringExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/POST_CLUSTERING.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AddressBookClusteringTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  address-clustering:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the real example project without running other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Exercise all four overloads and the compiled example with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.AddressBookClusteringTests' --logger 'trx;LogFileName=address-clustering.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/address-clustering.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $groups = @{
+            Typed = @(5,4); Wire = @(4,4); Missing = @(4,4); Invalid = @(2,4)
+            Http = @(4,4); Serialization = @(4,3); Example = @(3,2)
+            Unavailable = @(6,2); Precision = @(4,2)
+          }
+          $expected = @(
+            foreach ($group in $groups.GetEnumerator()) {
+              foreach ($scenario in 0..($group.Value[0] - 1)) {
+                foreach ($mode in 0..($group.Value[1] - 1)) { "$($group.Key)_${scenario}_${mode}" }
+              }
+            }
+            'MissingKeyMakesNoRequest(False)'
+            'MissingKeyMakesNoRequest(True)'
+          )
+          if ($tests.Count -ne 116 -or $expected.Count -ne 116) { throw 'Expected all 116 address clustering cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  address-clustering-quality:
+    # The standard quality workflow targets master; this dependency PR needs the same hosted checks.
+    if: github.base_ref != 'master'
+    name: Offline address clustering quality
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
