@@ -243,7 +243,10 @@ namespace Route4MeSDKUnitTest.Tests
             {
                 var url = R4MEInfrastructureSettingsV5.Schedules + "/" + ScheduleId;
                 if (asyncMode)
-                    return GetJsonObjectFromAPIAsync<ScheduleList>(new GenericParameters(), url, HttpMethodType.Get, null, true, false).GetAwaiter().GetResult();
+                {
+                    var result = GetJsonObjectFromAPIAsync<ScheduleList>(new GenericParameters(), url, HttpMethodType.Get, null, true, false).GetAwaiter().GetResult();
+                    return Tuple.Create(result.Item1, result.Item2);
+                }
                 var response = GetJsonObjectFromAPI<ScheduleList>(new GenericParameters(), url, HttpMethodType.Get, false, true, out var error);
                 return Tuple.Create(response, error);
             }
