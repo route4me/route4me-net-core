@@ -1,8 +1,10 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -114,6 +116,46 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
+        [TestCase("GetRoute")]
+        [TestCase("GetRoutes")]
+        [TestCase("UpdateRoute")]
+        public void MissingRouteQueryIdentifiesTheArgument(string operation)
+        {
+            var manager = new Route4MeManager("fixture");
+            var error = Assert.Throws<ArgumentNullException>(() =>
+            {
+                switch (operation)
+                {
+                    case "GetRoute": manager.GetRoute(null, out _); break;
+                    case "GetRoutes": manager.GetRoutes(null, out _); break;
+                    case "UpdateRoute": manager.UpdateRoute(null, out _); break;
+                    default: throw new ArgumentOutOfRangeException(nameof(operation));
+                }
+            });
+            Assert.That(error.ParamName, Is.EqualTo("routeParameters"));
+            Assert.That(_handler.Method, Is.Null);
+        }
+
+        [TestCase("GetRoute")]
+        [TestCase("GetRoutes")]
+        [TestCase("UpdateRoute")]
+        public void MissingRouteQueryIdentifiesTheArgumentAsync(string operation)
+        {
+            var manager = new Route4MeManager("fixture");
+            var error = Assert.ThrowsAsync<ArgumentNullException>(async () =>
+            {
+                switch (operation)
+                {
+                    case "GetRoute": await manager.GetRouteAsync(null); break;
+                    case "GetRoutes": await manager.GetRoutesAsync(null); break;
+                    case "UpdateRoute": await manager.UpdateRouteAsync(null); break;
+                    default: throw new ArgumentOutOfRangeException(nameof(operation));
+                }
+            });
+            Assert.That(error.ParamName, Is.EqualTo("routeParameters"));
+            Assert.That(_handler.Method, Is.Null);
+        }
+
         public enum Mutation
         {
             MoveDestination,
@@ -223,7 +265,8 @@ namespace Route4MeSDKUnitTest.Tests
             {
                 Method = request.Method;
                 Path = request.RequestUri.AbsolutePath;
-                return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body) });
+                var stream = new MemoryStream(Encoding.UTF8.GetBytes(Body));
+                return Task.FromResult(new HttpResponseMessage(Status) { Content = new StreamContent(stream) });
             }
         }
     }
