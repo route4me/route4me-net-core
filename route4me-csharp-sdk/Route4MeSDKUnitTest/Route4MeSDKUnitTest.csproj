@@ -246,4 +246,8 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\Schedules\GetScheduleExample.cs" Link="Examples\GetScheduleExample.cs" />
+  </ItemGroup>
+
 </Project>
