@@ -6656,75 +6656,76 @@ namespace Route4MeSDK
                                         .ConfigureAwait(false);
                                 }
 
-                                // Preserve the legacy 303 response contract alongside successful HTTP statuses.
-                                if (response.IsSuccessStatusCode ||
-                                    response.StatusCode == HttpStatusCode.RedirectMethod)
+                                using (response)
                                 {
-                                    var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-
-                                    if (isString)
+                                    // Preserve the legacy 303 response contract alongside successful HTTP statuses.
+                                    if (response.IsSuccessStatusCode ||
+                                        response.StatusCode == HttpStatusCode.RedirectMethod)
                                     {
-                                        result = streamTask.ReadString() as T;
-                                    }
-                                    else
-                                    {
-                                        result = parseWithNewtonJson
-                                            ? streamTask.ReadObjectNew<T>()
-                                            : streamTask.ReadObject<T>();
-                                    }
-                                }
-                                else
-                                {
-                                    using (var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                                    {
-                                        ErrorResponse errorResponse;
+                                        var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
 
-                                        try
+                                        if (isString)
                                         {
-                                            errorResponse = streamTask.ReadObject<ErrorResponse>();
-                                        }
-                                        catch (Exception)
-                                        {
-                                            if (response.ReasonPhrase != null)
-                                            {
-                                                errorResponse = new ErrorResponse
-                                                {
-                                                    Errors = new List<string> { response.ReasonPhrase }
-                                                };
-
-                                                var reqMessage = response.RequestMessage?.Content.ReadAsStringAsync()
-                                                    .Result ?? "";
-
-                                                if (reqMessage != "")
-                                                    errorResponse.Errors.Add(
-                                                        $"Request content: {Environment.NewLine} {reqMessage}");
-                                            }
-                                            else
-                                            {
-                                                errorResponse = default;
-                                            }
-                                        }
-
-                                        if (errorResponse?.Errors != null && errorResponse.Errors.Count > 0)
-                                        {
-                                            foreach (var error in errorResponse.Errors)
-                                            {
-                                                if (errorMessage.Length > 0)
-                                                    errorMessage += "; ";
-                                                errorMessage += error;
-                                            }
+                                            result = streamTask.ReadString() as T;
                                         }
                                         else
                                         {
-                                            var responseStream = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                                            var responseString = responseStream;
-                                            if (responseString != null)
-                                                errorMessage = "Response: " + responseString;
+                                            result = parseWithNewtonJson
+                                                ? streamTask.ReadObjectNew<T>()
+                                                : streamTask.ReadObject<T>();
+                                        }
+                                    }
+                                    else
+                                    {
+                                        using (var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                                        {
+                                            ErrorResponse errorResponse;
+
+                                            try
+                                            {
+                                                errorResponse = streamTask.ReadObject<ErrorResponse>();
+                                            }
+                                            catch (Exception)
+                                            {
+                                                if (response.ReasonPhrase != null)
+                                                {
+                                                    errorResponse = new ErrorResponse
+                                                    {
+                                                        Errors = new List<string> { response.ReasonPhrase }
+                                                    };
+
+                                                    var reqMessage = response.RequestMessage?.Content.ReadAsStringAsync()
+                                                        .Result ?? "";
+
+                                                    if (reqMessage != "")
+                                                        errorResponse.Errors.Add(
+                                                            $"Request content: {Environment.NewLine} {reqMessage}");
+                                                }
+                                                else
+                                                {
+                                                    errorResponse = default;
+                                                }
+                                            }
+
+                                            if (errorResponse?.Errors != null && errorResponse.Errors.Count > 0)
+                                            {
+                                                foreach (var error in errorResponse.Errors)
+                                                {
+                                                    if (errorMessage.Length > 0)
+                                                        errorMessage += "; ";
+                                                    errorMessage += error;
+                                                }
+                                            }
+                                            else
+                                            {
+                                                var responseStream = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                                                var responseString = responseStream;
+                                                if (responseString != null)
+                                                    errorMessage = "Response: " + responseString;
+                                            }
                                         }
                                     }
                                 }
-
-                                response.Dispose();
                                 break;
                             }
                     }
@@ -6841,78 +6842,81 @@ namespace Route4MeSDK
                                 // Wait for response
                                 response.Wait();
 
-                                // Check if successful
-                                if (response.IsCompleted &&
-                                    response.Result.IsSuccessStatusCode)
+                                using (response.Result)
                                 {
-                                    var streamTask = response.Result.Content.ReadAsStreamAsync();
-                                    streamTask.Wait();
-
-                                    if (streamTask.IsCompleted)
-                                    {
-                                        if (isString)
-                                        {
-                                            result = streamTask.Result.ReadString() as T;
-                                        }
-                                        else
-                                        {
-                                            result = parseWithNewtonJson
-                                                ? streamTask.Result.ReadObjectNew<T>()
-                                                : streamTask.Result.ReadObject<T>();
-                                        }
-                                    }
-                                }
-                                else
-                                {
-                                    ErrorResponse errorResponse;
-
-                                    try
+                                    // Check if successful
+                                    if (response.IsCompleted &&
+                                        response.Result.IsSuccessStatusCode)
                                     {
                                         var streamTask = response.Result.Content.ReadAsStreamAsync();
                                         streamTask.Wait();
 
-                                        errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
-                                    }
-                                    catch (Exception) // If cannot read ErrorResponse from the stream, try another way
-                                    {
-                                        if ((response.Result?.ReasonPhrase) != null)
+                                        if (streamTask.IsCompleted)
                                         {
-                                            errorResponse = new ErrorResponse
+                                            if (isString)
                                             {
-                                                Errors = new List<string> { response.Result.ReasonPhrase }
-                                            };
-
-                                            var reqMessage = response.Result?.RequestMessage?.Content?.ReadAsStringAsync()
-                                                .Result ?? "";
-
-                                            if (reqMessage != "")
-                                                errorResponse.Errors.Add(
-                                                    $"Request content: {Environment.NewLine} {reqMessage}");
-                                        }
-                                        else
-                                        {
-                                            errorResponse = default;
-                                        }
-                                    }
-
-                                    if (errorResponse?.Errors != null && errorResponse.Errors.Count > 0)
-                                    {
-                                        foreach (var error in errorResponse.Errors)
-                                        {
-                                            if (errorMessage.Length > 0)
-                                                errorMessage += "; ";
-                                            errorMessage += error;
+                                                result = streamTask.Result.ReadString() as T;
+                                            }
+                                            else
+                                            {
+                                                result = parseWithNewtonJson
+                                                    ? streamTask.Result.ReadObjectNew<T>()
+                                                    : streamTask.Result.ReadObject<T>();
+                                            }
                                         }
                                     }
                                     else
                                     {
-                                        if (response.Result != null)
+                                        ErrorResponse errorResponse;
+
+                                        try
                                         {
-                                            var responseStream = response.Result.Content.ReadAsStringAsync();
-                                            responseStream.Wait();
-                                            var responseString = responseStream.Result;
-                                            if (responseString != null)
-                                                errorMessage = "Response: " + responseString;
+                                            var streamTask = response.Result.Content.ReadAsStreamAsync();
+                                            streamTask.Wait();
+
+                                            errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
+                                        }
+                                        catch (Exception) // If cannot read ErrorResponse from the stream, try another way
+                                        {
+                                            if ((response.Result?.ReasonPhrase) != null)
+                                            {
+                                                errorResponse = new ErrorResponse
+                                                {
+                                                    Errors = new List<string> { response.Result.ReasonPhrase }
+                                                };
+
+                                                var reqMessage = response.Result?.RequestMessage?.Content?.ReadAsStringAsync()
+                                                    .Result ?? "";
+
+                                                if (reqMessage != "")
+                                                    errorResponse.Errors.Add(
+                                                        $"Request content: {Environment.NewLine} {reqMessage}");
+                                            }
+                                            else
+                                            {
+                                                errorResponse = default;
+                                            }
+                                        }
+
+                                        if (errorResponse?.Errors != null && errorResponse.Errors.Count > 0)
+                                        {
+                                            foreach (var error in errorResponse.Errors)
+                                            {
+                                                if (errorMessage.Length > 0)
+                                                    errorMessage += "; ";
+                                                errorMessage += error;
+                                            }
+                                        }
+                                        else
+                                        {
+                                            if (response.Result != null)
+                                            {
+                                                var responseStream = response.Result.Content.ReadAsStringAsync();
+                                                responseStream.Wait();
+                                                var responseString = responseStream.Result;
+                                                if (responseString != null)
+                                                    errorMessage = "Response: " + responseString;
+                                            }
                                         }
                                     }
                                 }
