@@ -163,7 +163,7 @@ namespace Route4MeSDKUnitTest.Tests
         public async Task CompiledExamplePrintsOnlyTheReturnedCount(int scenario, bool asynchronous)
         {
             _handler.Body = scenario == 0 ? "{\"results\":[]}" : scenario == 1 ? Payload : "{\"results\":[{},{}]}";
-            Assert.That(await AddressBookGroupsExample.RunAsync(asynchronous), Is.Zero);
+            Assert.That(await AddressBookGroupsExample.RunAsync(Arguments(asynchronous)), Is.Zero);
             Assert.That(_output.ToString().Trim(), Is.EqualTo("Returned address-book groups: " + scenario));
             AssertWire();
         }
@@ -173,7 +173,7 @@ namespace Route4MeSDKUnitTest.Tests
         {
             _handler.Body = new[] { "{}", "{\"results\":null}", "null", "{", Payload }[scenario];
             if (scenario == 4) _handler.Status = HttpStatusCode.BadRequest;
-            Assert.That(await AddressBookGroupsExample.RunAsync(asynchronous), Is.EqualTo(1));
+            Assert.That(await AddressBookGroupsExample.RunAsync(Arguments(asynchronous)), Is.EqualTo(1));
             Assert.That(_output.ToString().Trim(), Is.EqualTo("Address-book groups unavailable."));
         }
 
@@ -193,9 +193,42 @@ namespace Route4MeSDKUnitTest.Tests
         public async Task MissingKeyMakesNoRequest(bool asynchronous)
         {
             Environment.SetEnvironmentVariable("ROUTE4ME_API_KEY", null);
-            Assert.That(await AddressBookGroupsExample.RunAsync(asynchronous), Is.EqualTo(2));
+            Assert.That(await AddressBookGroupsExample.RunAsync(Arguments(asynchronous)), Is.EqualTo(2));
             Assert.That(_handler.Count, Is.Zero);
         }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        public async Task InvalidArgumentsMakeNoRequest(int scenario)
+        {
+            var args = new[]
+            {
+                null, Array.Empty<string>(), new[] { "wrong-command" },
+                new[] { "address-book-groups", "--unexpected" },
+                new[] { "address-book-groups", "--async", "--async" },
+                new[] { "address-book-groups", "--help", "--async" },
+                new[] { "address-book-groups", "--api-key", "fixture-private" }
+            }[scenario];
+            Assert.That(await AddressBookGroupsExample.RunAsync(args), Is.EqualTo(2));
+            Assert.That(_handler.Count, Is.Zero);
+            Assert.That(_output.ToString(), Does.Not.Contain("fixture-private"));
+        }
+
+        [Test]
+        public async Task HelpNeedsNoKeyOrRequest()
+        {
+            Environment.SetEnvironmentVariable("ROUTE4ME_API_KEY", null);
+            Assert.That(await AddressBookGroupsExample.RunAsync(new[] { "address-book-groups", "--help" }), Is.Zero);
+            Assert.That(_handler.Count, Is.Zero);
+        }
+
+        private static string[] Arguments(bool asynchronous) => asynchronous
+            ? new[] { "address-book-groups", "--async" } : new[] { "address-book-groups" };
 
         private static async Task<Tuple<JObject, ResultResponse>> Read(bool asynchronous)
         {
