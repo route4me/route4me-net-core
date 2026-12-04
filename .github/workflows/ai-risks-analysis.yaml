@@ -8,6 +8,8 @@ on:
 
 jobs:
   gemini-analysis:
+    # Offline regression branches do not call external providers or release packages.
+    if: ${{ !startsWith(github.head_ref, 'fix/offline-') }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
