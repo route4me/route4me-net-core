@@ -308,6 +308,7 @@ namespace Route4MeSDK
         public const string OrdersPlatformBatchUpdate = OrdersPlatform + "/batch-update";
         public static string OrdersPlatformBatchCreate = OrdersPlatform + "/batch-create";
         public static string OrdersPlatformCustomUserFields = OrdersPlatform + "/order-custom-user-fields";
+        public const string OrderCustomUserFields = MainHost + "/order-custom-user-fields";
 
         #endregion
 
