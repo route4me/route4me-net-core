@@ -1737,9 +1737,8 @@ namespace Route4MeSDK
         /// <param name="gpsParameters">Query parameters</param>
         /// <param name="errorString">Error message text</param>
         /// <returns>
-        ///     If response contains not null data, returns object of the type GetDeviceLocationHistoryResponse.
-        ///     If query was without error, but nothing was found, returns null.
-        ///     If query failed, return error string.
+        ///     A response containing tracking points, or null when no points are available.
+        ///     A request failure sets <paramref name="errorString"/>.
         /// </returns>
         public DeviceLocationHistoryResponse GetDeviceLocationHistory(GPSParameters gpsParameters,
             out string errorString)
@@ -1751,11 +1750,7 @@ namespace Route4MeSDK
                 false,
                 out errorString);
 
-            return result == null && errorString != ""
-                ? null
-                : result?.Data.Length == 0
-                    ? null
-                    : result;
+            return result?.Data?.Length > 0 ? result : null;
         }
 
         /// <summary>
@@ -1763,9 +1758,9 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="gpsParameters">Query parameters</param>
         /// <returns>
-        ///     If response contains not null data, returns object of the type GetDeviceLocationHistoryResponse.
-        ///     If query was without error, but nothing was found, returns null.
-        ///     If query failed, return error string.
+        ///     A tuple containing the response when tracking points are available. Returns null for
+        ///     missing or empty points in a response object and for request failures. A successful
+        ///     JSON null response retains a tuple with a null first item and an empty error string.
         /// </returns>
         public async Task<Tuple<DeviceLocationHistoryResponse, string>> GetDeviceLocationHistoryAsync(GPSParameters gpsParameters)
         {
@@ -1776,11 +1771,10 @@ namespace Route4MeSDK
                 false,
                 false).ConfigureAwait(false);
 
-            return result.Item1 == null && result.Item2 != ""
-                ? null
-                : result.Item1?.Data.Length == 0
-                    ? null
-                    : result;
+            if (result.Item1 == null)
+                return result.Item2 == string.Empty ? result : null;
+
+            return result.Item1.Data?.Length > 0 ? result : null;
         }
 
         /// <summary>
