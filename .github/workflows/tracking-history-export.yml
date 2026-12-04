@@ -1,0 +1,123 @@
+name: Offline tracking-history export checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/tracking-history-export.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/TrackingHistory*.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/TrackingHistory/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/TrackingHistory/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/TrackingHistoryExportTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  tracking-history-export:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Verify file exports and invoke the example in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~TrackingHistoryExportTests --logger 'trx;LogFileName=tracking-history-export.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/tracking-history-export.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'FileBytesAreReturnedWithoutDecoding(0)',
+            'FileBytesAreReturnedWithoutDecoding(1)',
+            'FileBytesAreReturnedWithoutDecoding(2)',
+            'FileBytesAreReturnedWithoutDecoding(3)',
+            'FileBytesAreReturnedWithoutDecoding(4)',
+            'FileBytesAreReturnedWithoutDecoding(5)',
+            'FileBytesAreReturnedWithoutDecoding(6)',
+            'FileBytesAreReturnedWithoutDecoding(7)',
+            'FileBytesAreReturnedWithoutDecoding(8)',
+            'FileBytesAreReturnedWithoutDecoding(9)',
+            'FileBytesAreReturnedWithoutDecoding(10)',
+            'FileBytesAreReturnedWithoutDecoding(11)',
+            'AllFiltersRetainValuesAcrossCultures(0)',
+            'AllFiltersRetainValuesAcrossCultures(1)',
+            'AllFiltersRetainValuesAcrossCultures(2)',
+            'AllFiltersRetainValuesAcrossCultures(3)',
+            'EachOptionalFilterIsIndependent(0)',
+            'EachOptionalFilterIsIndependent(1)',
+            'EachOptionalFilterIsIndependent(2)',
+            'EachOptionalFilterIsIndependent(3)',
+            'EachOptionalFilterIsIndependent(4)',
+            'EachOptionalFilterIsIndependent(5)',
+            'EachOptionalFilterIsIndependent(6)',
+            'EachOptionalFilterIsIndependent(7)',
+            'EachOptionalFilterIsIndependent(8)',
+            'EachOptionalFilterIsIndependent(9)',
+            'EachOptionalFilterIsIndependent(10)',
+            'EachOptionalFilterIsIndependent(11)',
+            'EachOptionalFilterIsIndependent(12)',
+            'EachOptionalFilterIsIndependent(13)',
+            'EachOptionalFilterIsIndependent(14)',
+            'EachOptionalFilterIsIndependent(15)',
+            'EachOptionalFilterIsIndependent(16)',
+            'EachOptionalFilterIsIndependent(17)',
+            'EachOptionalFilterIsIndependent(18)',
+            'EachOptionalFilterIsIndependent(19)',
+            'EachOptionalFilterIsIndependent(20)',
+            'EachOptionalFilterIsIndependent(21)',
+            'EachOptionalFilterIsIndependent(22)',
+            'EachOptionalFilterIsIndependent(23)',
+            'EmptyQueriesOmitAllFilters(0)',
+            'EmptyQueriesOmitAllFilters(1)',
+            'EmptyQueriesOmitAllFilters(2)',
+            'EmptyQueriesOmitAllFilters(3)',
+            'HttpErrorsNeverReturnFileBytes(0)',
+            'HttpErrorsNeverReturnFileBytes(1)',
+            'HttpErrorsNeverReturnFileBytes(2)',
+            'HttpErrorsNeverReturnFileBytes(3)',
+            'ReadFailuresKeepTheExistingErrorResult(0)',
+            'ReadFailuresKeepTheExistingErrorResult(1)',
+            'ExistingDataContractReadersRemainUnchanged(0)',
+            'ExistingDataContractReadersRemainUnchanged(1)',
+            'ExampleSavesExactBytesForEachFormat(0)',
+            'ExampleSavesExactBytesForEachFormat(1)',
+            'ExampleSavesExactBytesForEachFormat(2)',
+            'ExampleSavesExactBytesForEachFormat(3)',
+            'ExampleSavesExactBytesForEachFormat(4)',
+            'ExampleSavesExactBytesForEachFormat(5)',
+            'ExampleCreatesAnEmptyFileForAnEmptyResponse(0)',
+            'ExampleCreatesAnEmptyFileForAnEmptyResponse(1)',
+            'ExistingFileIsNeverOverwritten',
+            'MissingKeySendsNoRequestAndCreatesNoFile',
+            'HelpSendsNoRequestAndCreatesNoFile',
+            'FailedExportsCreateNoFileOrPrivateOutput(0)',
+            'FailedExportsCreateNoFileOrPrivateOutput(1)',
+            'InvalidExampleArgumentsSendNoRequest(0)',
+            'InvalidExampleArgumentsSendNoRequest(1)',
+            'InvalidExampleArgumentsSendNoRequest(2)',
+            'InvalidExampleArgumentsSendNoRequest(3)',
+            'InvalidExampleArgumentsSendNoRequest(4)',
+            'InvalidExampleArgumentsSendNoRequest(5)',
+            'InvalidExampleArgumentsSendNoRequest(6)',
+            'InvalidExampleArgumentsSendNoRequest(7)',
+            'InvalidExampleArgumentsSendNoRequest(8)',
+            'InvalidExampleArgumentsSendNoRequest(9)'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 75 tracking-history export cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
