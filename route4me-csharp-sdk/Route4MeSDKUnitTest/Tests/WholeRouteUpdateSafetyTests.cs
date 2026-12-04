@@ -197,6 +197,12 @@ namespace Route4MeSDKUnitTest.Tests
             var rejected = scenario % 4 >= 2;
             _handler.Replies.Enqueue(new Reply(rejected ? "{\"errors\":[\"fixture failure\"]}" : "null", rejected ? HttpStatusCode.BadRequest : HttpStatusCode.OK));
             var result = await Read(scenario % 2 != 0, modified, initial);
+            if (scenario >= 4 && scenario % 2 != 0)
+            {
+                Assert.That(result, Is.Null, "The async parameter-write failure keeps its legacy null tuple.");
+                Assert.That(_handler.Requests.Count, Is.EqualTo(1));
+                return;
+            }
             Assert.That(result, Is.Not.Null);
             Assert.That(result.Item1, Is.Null);
             if (rejected) Assert.That(result.Item2, Does.Contain("fixture failure"));
@@ -293,6 +299,39 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(result.Item1.Addresses.Length, Is.EqualTo(2));
             Assert.That(result.Item2, Is.Null.Or.Empty);
             Assert.That(_handler.Requests, Is.Empty);
+        }
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
+        public async Task LegacyParameterFailureContract(int scenario)
+        {
+            var initial = MakeRoute();
+            var modified = MakeRoute();
+            if (scenario >= 4)
+            {
+                initial.Addresses = Array.Empty<Address>();
+                modified.Addresses = Array.Empty<Address>();
+            }
+            modified.Parameters.RouteName = "changed";
+            var rejected = scenario % 4 >= 2;
+            _handler.Replies.Enqueue(new Reply(rejected ? "{\"errors\":[\"fixture failure\"]}" : "null", rejected ? HttpStatusCode.BadRequest : HttpStatusCode.OK));
+            var result = await Read(scenario % 2 != 0, modified, initial);
+            if (scenario % 2 != 0) Assert.That(result, Is.Null);
+            else
+            {
+                Assert.That(result.Item1, Is.Null);
+                if (rejected) Assert.That(result.Item2, Does.Contain("fixture failure"));
+                else Assert.That(result.Item2, Is.Null.Or.Empty);
+            }
+            Assert.That(_handler.Requests.Count, Is.EqualTo(1));
+            Assert.That(_handler.Requests[0].Uri.AbsolutePath, Is.EqualTo("/api.v4/route.php"));
+            Assert.That(JToken.DeepEquals(_handler.Requests[0].Body,
+                new JObject { ["parameters"] = new JObject { ["route_name"] = "changed" } }), Is.True);
         }
         private static DataObjectRoute MakeRoute()
         {

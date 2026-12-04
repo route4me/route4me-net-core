@@ -930,7 +930,10 @@ namespace Route4MeSDK
         /// <param name="route">A route of the DataObjectRoute type as input parameters.</param>
         /// <param name="initialRoute">An initial route before update.</param>
         /// <returns>Updated route</returns>
-        /// <remarks>Null or empty Addresses requests no address changes. Address updates require an address snapshot.</remarks>
+        /// <remarks>
+        /// Null or empty Addresses requests no address changes. Address updates require an address snapshot.
+        /// A failed route-parameter write retains the legacy null tuple result; check the tuple before its items.
+        /// </remarks>
         public async Task<Tuple<DataObjectRoute, string>> UpdateRouteAsync(DataObjectRoute route, DataObjectRoute initialRoute)
         {
             string errorString = null;
@@ -1055,13 +1058,13 @@ namespace Route4MeSDK
                         HttpMethodType.Put, content, false, true).ConfigureAwait(false);
 
                     initialRoute = res.Item1;
-                    if (initialRoute == null) return res;
                 }
             }
 
             #endregion
 
-            if (initialRoute == null || !HasRequiredAddressSnapshot(route, initialRoute, ref errorString))
+            if (initialRoute == null) return null;
+            if (!HasRequiredAddressSnapshot(route, initialRoute, ref errorString))
                 return new Tuple<DataObjectRoute, string>(null, errorString);
 
             #region // Update Route Addresses
