@@ -269,7 +269,7 @@ namespace Route4MeSDKLibrary.Managers
         /// <summary>Deletes one route destination using DELETE /route-destinations/{id}.</summary>
         /// <param name="id">Positive integer destination ID.</param>
         /// <param name="resultResponse">Failure response if validation, the request, or response reading fails.</param>
-        /// <returns>The returned destination JSON object, or null for a JSON null response or failure.</returns>
+        /// <returns>The returned destination JSON object, or null on failure.</returns>
         public JObject DeleteDestination(long id, out ResultResponse resultResponse)
         {
             resultResponse = ValidateDeletionId(id);
@@ -329,7 +329,6 @@ namespace Route4MeSDKLibrary.Managers
                         if (reader.TokenType != JsonToken.Comment)
                             throw new JsonReaderException("Additional content follows the destination response.");
                     }
-                    if (value.Type == JTokenType.Null) return null;
                     if (value is JObject destination) return destination;
                     throw new JsonReaderException("Expected a destination JSON object.");
                 }
