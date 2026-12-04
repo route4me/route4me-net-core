@@ -229,6 +229,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Route4MeSDKLibrary\Route4MeSDKLibrary.csproj" />
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\AuthHistory\AuthHistoryConfigurationExample.cs" Link="Examples\AuthHistoryConfigurationExample.cs" />
   </ItemGroup>
 
   <ItemGroup>
