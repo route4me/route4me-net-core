@@ -21,11 +21,21 @@ namespace Route4MeSDK.QueryTypes.V5
         [DataMember(Name = "breaks", EmitDefaultValue = false)]
         public RouteBreak[] Breaks { get; set; }
 
+        private bool? _replaceExistingBreaks;
+
         /// <summary>
-        ///     If true, the existing breaks are replaced.
+        ///     Set to true to replace existing breaks, or false to keep them.
+        ///     An unset value is omitted from the request.
+        /// </summary>
         [DataMember(Name = "replace_existing_breaks", EmitDefaultValue = false)]
         [DefaultValue(true)]
-        public bool ReplaceExistingBreaks { get; set; }
+        public bool ReplaceExistingBreaks
+        {
+            get => _replaceExistingBreaks.GetValueOrDefault();
+            set => _replaceExistingBreaks = value;
+        }
+
+        internal bool ExplicitlyKeepsExistingBreaks => _replaceExistingBreaks == false;
 
     }
 
