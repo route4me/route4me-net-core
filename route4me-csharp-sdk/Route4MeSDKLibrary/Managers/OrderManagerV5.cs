@@ -399,6 +399,30 @@ namespace Route4MeSDKLibrary.Managers
         }
 
         /// <summary>
+        /// Gets numeric-ID custom order fields from GET /order-custom-user-fields using bearer authentication.
+        /// </summary>
+        /// <param name="resultResponse">The SDK failure response, if any.</param>
+        /// <returns>The response envelope, preserving missing or empty data.</returns>
+        public OrderCustomUserFieldsResponse GetOrderCustomUserFields(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<OrderCustomUserFieldsResponse>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.OrderCustomUserFields,
+                HttpMethodType.Get,
+                out resultResponse);
+        }
+
+        /// <summary>
+        /// Gets numeric-ID custom order fields asynchronously from GET /order-custom-user-fields using bearer authentication.
+        /// </summary>
+        /// <returns>The response envelope and SDK failure response, if any.</returns>
+        public Task<Tuple<OrderCustomUserFieldsResponse, ResultResponse>> GetOrderCustomUserFieldsAsync()
+        {
+            return GetJsonObjectFromAPIAsync<OrderCustomUserFieldsResponse>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.OrderCustomUserFields,
+                HttpMethodType.Get);
+        }
+
+        /// <summary>
         ///  Get custom user fields 
         /// </summary>
         /// <param name="resultResponse">Error response</param>
