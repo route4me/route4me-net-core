@@ -16,6 +16,7 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/GET_SCHEDULE.md'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/GetScheduleTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DeleteScheduleTests.cs'
 
 permissions:
   contents: read
@@ -47,6 +48,34 @@ jobs:
           foreach ($shape in 0..4) { $expected += "ExampleDistinguishesAbsentAndEmptyData($shape)" }
           foreach ($scenario in 0..9) { $expected += "ExampleRejectsAmbiguousInput($scenario)" }
           if ($tests.Count -ne 94 -or $expected.Count -ne 94) { throw 'Expected ninety-four get schedule cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  delete-schedule-reader:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check the named deletion response without live requests
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~DeleteScheduleTests --logger 'trx;LogFileName=delete-schedule.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/delete-schedule.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @()
+          foreach ($scenario in 0..3) { $expected += "CanonicalDeleteStringPreserved($scenario)", "DeleteHttpFailureMatchesOriginal($scenario)", "DeleteOtherContentMatchesOriginal($scenario)" }
+          foreach ($kind in 0..1) { $expected += "DeleteLegacyArrayMatchesOriginal($kind)" }
+          foreach ($scenario in 0..13) { $expected += "DeleteAbsentBodyMatchesOriginal($scenario)" }
+          foreach ($scenario in 0..15) { $expected += "DeleteInvalidBodyMatchesOriginal($scenario)" }
+          foreach ($scenario in 0..7) { $expected += "AsyncDeleteStaysUnchanged($scenario)" }
+          if ($tests.Count -ne 52 -or $expected.Count -ne 52) { throw 'Expected fifty-two delete schedule cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
