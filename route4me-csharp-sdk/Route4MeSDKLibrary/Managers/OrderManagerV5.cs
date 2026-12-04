@@ -3,6 +3,8 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -22,6 +24,35 @@ namespace Route4MeSDKLibrary.Managers
 
         public OrderManagerV5(string apiKey, ILogger logger) : base(apiKey, logger)
         {
+        }
+
+        /// <summary>Reads order groups using the supplied date and numeric status filters.</summary>
+        /// <param name="filters">Explicit filters. Empty arrays are sent unchanged; no service defaults are inserted.</param>
+        /// <param name="resultResponse">Transport or response-reading error, if any.</param>
+        /// <returns>The JSON envelope, preserving unknown fields. Missing or null data/items are not replaced by empty arrays.</returns>
+        /// <exception cref="ArgumentNullException">Filters are null.</exception>
+        /// <exception cref="ArgumentException">A filter array is null or a date is not a valid YYYY-MM-DD value.</exception>
+        public JObject GetOrderGroups(OrderGroupFilters filters, out ResultResponse resultResponse)
+        {
+            var request = OrderGroupsRequest.Create(filters);
+            var text = GetJsonObjectFromAPI<string>(request, R4MEInfrastructureSettingsV5.OrderGroups,
+                HttpMethodType.Post, null, true, false, out resultResponse);
+            return resultResponse == null ? OrderGroupsResponseReader.Read(text, out resultResponse) : null;
+        }
+
+        /// <summary>Reads order groups asynchronously using the supplied date and numeric status filters.</summary>
+        /// <param name="filters">Explicit filters, with no inferred defaults or status enum.</param>
+        /// <returns>The JSON envelope and transport or response-reading error.</returns>
+        /// <exception cref="ArgumentNullException">Filters are null.</exception>
+        /// <exception cref="ArgumentException">A filter array is null or a date is not a valid YYYY-MM-DD value.</exception>
+        public async Task<Tuple<JObject, ResultResponse>> GetOrderGroupsAsync(OrderGroupFilters filters)
+        {
+            var request = OrderGroupsRequest.Create(filters);
+            var result = await GetJsonObjectFromAPIAsync<string>(request, R4MEInfrastructureSettingsV5.OrderGroups,
+                HttpMethodType.Post, null, false, true).ConfigureAwait(false);
+            if (result.Item2 != null) return Tuple.Create<JObject, ResultResponse>(null, result.Item2);
+            var response = OrderGroupsResponseReader.Read(result.Item1, out var error);
+            return Tuple.Create(response, error);
         }
 
         /// <summary>
