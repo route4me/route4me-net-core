@@ -6520,6 +6520,8 @@ namespace Route4MeSDK
             var lineStart = 0;
             using (var reader = new JsonTextReader(new StringReader(json)))
             {
+                // The request serializer already accepted this JSON, including its nesting depth.
+                reader.MaxDepth = null;
                 reader.DateParseHandling = DateParseHandling.None;
                 while (reader.Read())
                 {
