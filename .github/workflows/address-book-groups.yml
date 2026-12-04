@@ -12,6 +12,7 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/AddressBookGroupsExample.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/GROUP_COLLECTION.md'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AddressBookGroupsTests.cs'
 
@@ -45,8 +46,10 @@ jobs:
             }
             'MissingKeyMakesNoRequest(False)'
             'MissingKeyMakesNoRequest(True)'
+            foreach ($scenario in 0..6) { "InvalidArgumentsMakeNoRequest($scenario)" }
+            'HelpNeedsNoKeyOrRequest'
           )
-          if ($tests.Count -ne 86 -or $expected.Count -ne 86) { throw 'Expected all 86 address-book group cases.' }
+          if ($tests.Count -ne 94 -or $expected.Count -ne 94) { throw 'Expected all 94 address-book group cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
