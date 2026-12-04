@@ -148,6 +148,7 @@ namespace Route4MeSDK
         public const string DriverReview = MainHost + "/driver-reviews";
 
         public const string AccountProfile = MainHost + "/profile-api";
+        public const string MemberConfigurationSettings = MainHostWeb + "/member-configuration-settings/";
 
         #region Vehicles
 
