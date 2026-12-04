@@ -1,0 +1,43 @@
+name: Whole route update safety
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/whole-route-update-safety.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Address.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Route.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/DataObjectBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/WholeRouteUpdateSafetyTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RouteResequenceDepotTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+
+permissions:
+  contents: read
+
+jobs:
+  whole-route-update-safety:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify route update failures and the existing depot controls in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~WholeRouteUpdateSafetyTests|FullyQualifiedName~RouteResequenceDepotTests' --logger 'trx;LogFileName=whole-route-update.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/whole-route-update.trx
+          $tests = @($trx.TestRun.Results.UnitTestResult)
+          $expected = @('SyncCombinedChangesSetDepot', 'AsyncCombinedChangesSetDepot', 'SyncCombinedChangesClearDepot', 'AsyncCombinedChangesClearDepot', 'SyncSequenceOnlyRemainsSparse', 'AsyncSequenceOnlyRemainsSparse', 'SyncDepotOnlyRemainsSparse', 'AsyncDepotOnlyRemainsSparse', 'SyncUnchangedRouteSendsNoRequest', 'AsyncUnchangedRouteSendsNoRequest')
+          foreach ($method in @('MetadataOnlyUpdatesDoNotSendAddresses', 'MissingOrEmptyUnchangedCollectionsSendNoRequest', 'FailedMetadataWritesDoNotReturnSuccess')) { foreach ($scenario in 0..7) { $expected += "${method}($scenario)" } }
+          foreach ($method in @('MissingResponseSnapshotStopsFurtherWrites', 'FailedAddressWritePreservesErrorAndStopsNotes')) { foreach ($scenario in 0..5) { $expected += "${method}($scenario)" } }
+          foreach ($scenario in 0..3) { $expected += "MissingRouteInputsReturnErrors($scenario)" }
+          foreach ($method in @('RequestedAddressChangesRequireASnapshot', 'SuccessfulAddressWritesRetainSequenceAndDepot', 'ExistingDuplicateRemovalIsPreserved')) { $expected += "${method}(False)", "${method}(True)" }
+          if ($tests.Count -ne 56 -or $expected.Count -ne 56) { throw 'Expected fifty-six whole route cases, including ten original depot controls.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) { throw "Expected $name exactly once and passing." }
+          }
