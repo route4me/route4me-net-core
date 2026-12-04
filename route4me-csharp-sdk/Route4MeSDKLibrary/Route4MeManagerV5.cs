@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.DataTypes.V5.TelematicsPlatform;
 using Route4MeSDK.QueryTypes.V5;
@@ -3110,6 +3112,23 @@ namespace Route4MeSDK
         public Task<Tuple<RouteDestinationResource, ResultResponse>> GetDestinationAsync(string id)
         {
             return _routeDestinationsManager.GetDestinationAsync(id);
+        }
+
+        /// <summary>Deletes one destination using the V5 route-destinations endpoint.</summary>
+        /// <param name="id">Positive integer destination ID.</param>
+        /// <param name="resultResponse">Failure response if validation, the request, or response reading fails.</param>
+        /// <returns>The returned destination JSON object, or null on failure.</returns>
+        public JObject DeleteDestination(long id, out ResultResponse resultResponse)
+        {
+            return _routeDestinationsManager.DeleteDestination(id, out resultResponse);
+        }
+
+        /// <summary>Asynchronously deletes one destination using the V5 route-destinations endpoint.</summary>
+        /// <param name="id">Positive integer destination ID.</param>
+        /// <returns>The returned destination JSON object and any validation, request, or response-reading error.</returns>
+        public Task<Tuple<JObject, ResultResponse>> DeleteDestinationAsync(long id)
+        {
+            return _routeDestinationsManager.DeleteDestinationAsync(id);
         }
 
         /// <summary>
