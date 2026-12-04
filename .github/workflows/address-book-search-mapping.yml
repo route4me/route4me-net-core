@@ -27,6 +27,55 @@ jobs:
 
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/address-search.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
-          if ($tests.Count -ne 8 -or @($tests | Where-Object outcome -ne 'Passed').Count -ne 0) {
-            throw 'Expected all 8 in-memory address search cases to run and pass.'
+          $expected = @(
+            foreach ($name in @('MapsApiFieldsInReturnedColumnOrder', 'PreservesClrFieldNamesWithoutReorderingValues', 'UnknownFieldsDoNotShiftKnownColumns', 'NullComplexFieldsRemainNull', 'IdenticalApiColumnsKeepFirstValueAndFollowingColumn')) {
+              "${name}(False)"
+              "${name}(True)"
+            }
+            $groups = @{ ExactDuplicate = 3; TrailingDuplicate = 4; DistinctAliases = 2 }
+            foreach ($group in $groups.GetEnumerator()) {
+              foreach ($scenario in 0..($group.Value - 1)) {
+                foreach ($mode in 0..1) { "$($group.Key)_${scenario}_${mode}" }
+              }
+            }
+          )
+          if ($tests.Count -ne 28 -or $expected.Count -ne 28) {
+            throw 'Expected all 28 in-memory address search cases.'
+          }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  master-duplicate-controls:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore only the pinned public master manager for before controls
+        shell: pwsh
+        run: |
+          git fetch --no-tags --depth=1 origin 8e08f8eb8253a8473cc7f340e1ea148041ed237a
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git restore --source=8e08f8eb8253a8473cc7f340e1ea148041ed237a -- route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify the six existing public duplicate-column results
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~IdenticalClrColumnsKeepFirstValueAndWarning' --logger 'trx;LogFileName=master-duplicates.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/master-duplicates.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 6) { throw 'Expected six pinned-master duplicate controls.' }
+          foreach ($scenario in 0..2) {
+            foreach ($mode in 0..1) {
+              $name = "ExactDuplicate_${scenario}_${mode}"
+              if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+                throw "Expected master control $name to pass exactly once."
+              }
+            }
           }
