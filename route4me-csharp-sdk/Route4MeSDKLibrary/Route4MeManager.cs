@@ -6782,15 +6782,18 @@ namespace Route4MeSDK
                                 var response = acquireHttpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
                                 response.Wait();
 
-                                if (isString)
+                                using (var stream = response.Result)
                                 {
-                                    result = response.Result.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = parseWithNewtonJson
-                                        ? response.Result.ReadObjectNew<T>()
-                                        : response.Result.ReadObject<T>();
+                                    if (isString)
+                                    {
+                                        result = stream.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = parseWithNewtonJson
+                                            ? stream.ReadObjectNew<T>()
+                                            : stream.ReadObject<T>();
+                                    }
                                 }
                                 break;
                             }
