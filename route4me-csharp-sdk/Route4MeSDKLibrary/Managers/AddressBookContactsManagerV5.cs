@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -25,6 +27,27 @@ namespace Route4MeSDKLibrary.Managers
 
         public AddressBookContactsManagerV5(string apiKey, ILogger logger) : base(apiKey, logger)
         {
+        }
+
+        /// <summary>Reads the V5 address-book group collection without applying filters or pagination.</summary>
+        /// <param name="resultResponse">Transport or response-reading error, if any.</param>
+        /// <returns>The complete JSON envelope, including opaque filter objects. Missing or null results stay distinct from an empty array.</returns>
+        public JObject GetAddressBookGroups(out ResultResponse resultResponse)
+        {
+            var text = GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.AddressBookGroups,
+                HttpMethodType.Get, null, true, false, out resultResponse);
+            return resultResponse == null ? AddressBookGroupsResponseReader.Read(text, out resultResponse) : null;
+        }
+
+        /// <summary>Reads the V5 address-book group collection asynchronously without applying filters or pagination.</summary>
+        /// <returns>The complete JSON envelope and transport or response-reading error. Filter contents and unknown fields are retained.</returns>
+        public async Task<Tuple<JObject, ResultResponse>> GetAddressBookGroupsAsync()
+        {
+            var result = await GetJsonObjectFromAPIAsync<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.AddressBookGroups,
+                HttpMethodType.Get, null, false, true).ConfigureAwait(false);
+            if (result.Item2 != null) return Tuple.Create<JObject, ResultResponse>(null, result.Item2);
+            var response = AddressBookGroupsResponseReader.Read(result.Item1, out var error);
+            return Tuple.Create(response, error);
         }
 
         /// <summary>
