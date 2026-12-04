@@ -4,7 +4,7 @@ These workloads exercise the existing `FastFileReading.readingChunksFromLargeCsv
 
 ## Hosted correctness checks
 
-The Windows and Ubuntu jobs build the consumer and run `--verify`. They cover narrow and wide headers, valid and invalid color values, empty files with headers, single rows, multiple chunks, non-ASCII text, numeric conversions, string truncation and blank fields. They check emitted row order, exact validation messages, the enabled and disabled diagnostic paths, and mutations of the public static mapping between calls. Validation of multiple chunks may run concurrently, so the checks compare diagnostic counts and contents across chunks and exact output order for a single invalid row. Header errors are checked before any chunk can escape.
+The Windows and Ubuntu jobs build the consumer and run `--verify`. They cover narrow and wide headers, valid and invalid color values, empty files with headers, single rows, multiple chunks, non-ASCII text, numeric conversions, string truncation and blank fields. They check emitted row order, exact validation messages, the enabled and disabled diagnostic paths, and mutations of the public static mapping between calls and from a chunk callback. Validation of multiple chunks may run concurrently, so the checks compare diagnostic counts and contents across chunks and exact output order for a single invalid row, including reversing the configured validation fields. Case-sensitive header errors are checked before any chunk can escape.
 
 ## Measuring on an authorized worker
 
