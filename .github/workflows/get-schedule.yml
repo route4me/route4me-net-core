@@ -14,9 +14,13 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/GetScheduleExample.cs'
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/GET_SCHEDULE.md'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/DeleteScheduleExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/DELETE_SCHEDULE.md'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/DeleteScheduleParameters.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/GetScheduleTests.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DeleteScheduleTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DeleteScheduleExampleTests.cs'
 
 permissions:
   contents: read
@@ -55,27 +59,50 @@ jobs:
           }
 
   delete-schedule-reader:
+    name: deletion-${{ matrix.query_fix }}
     runs-on: windows-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        query_fix: [current, pinned-280]
     steps:
       - uses: actions/checkout@v4
+      - name: Apply only the pinned cleanup query correction for integration
+        if: matrix.query_fix == 'pinned-280'
+        run: |
+          git fetch --no-tags --depth=1 origin 8b09c89864a58979f455130e498718fdba2243c3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git restore --source=8b09c89864a58979f455130e498718fdba2243c3 -- route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/DeleteScheduleParameters.cs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Check the named deletion response without live requests
+      - name: Check the named deletion and compiled example without live requests
         shell: pwsh
         run: |
-          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~DeleteScheduleTests --logger 'trx;LogFileName=delete-schedule.trx' --results-directory TestResults
+          $filter = 'FullyQualifiedName~DeleteScheduleTests'
+          if ('${{ matrix.query_fix }}' -eq 'current') { $filter += '&TestCategory!=DeleteScheduleIntegration' }
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter $filter --logger 'trx;LogFileName=delete-schedule.trx' --results-directory TestResults
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/delete-schedule.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
-          $expected = @()
+          $expected = @('ExampleCleanupGuardFollowsSerializedKey(False)', 'ExampleCleanupGuardFollowsSerializedKey(True)', 'DeleteExampleHelpNeedsNoKey')
           foreach ($scenario in 0..3) { $expected += "CanonicalDeleteStringPreserved($scenario)", "DeleteHttpFailureMatchesOriginal($scenario)", "DeleteOtherContentMatchesOriginal($scenario)" }
           foreach ($kind in 0..1) { $expected += "DeleteLegacyArrayMatchesOriginal($kind)" }
           foreach ($scenario in 0..13) { $expected += "DeleteAbsentBodyMatchesOriginal($scenario)" }
           foreach ($scenario in 0..15) { $expected += "DeleteInvalidBodyMatchesOriginal($scenario)" }
           foreach ($scenario in 0..7) { $expected += "AsyncDeleteStaysUnchanged($scenario)" }
-          if ($tests.Count -ne 52 -or $expected.Count -ne 52) { throw 'Expected fifty-two delete schedule cases.' }
+          foreach ($scenario in 0..11) { $expected += "DeleteExampleRejectsAmbiguousInput($scenario)" }
+          $count = 67
+          if ('${{ matrix.query_fix }}' -eq 'pinned-280') {
+            $count = 102
+            $expected += 'DeleteExampleMissingKeySendsNoRequest'
+            foreach ($scenario in 0..11) { $expected += "DeleteExampleReturnsOnlyRecordCounts($scenario)" }
+            foreach ($scenario in 0..17) { $expected += "DeleteExampleDoesNotConfirmUnusableResponse($scenario)" }
+            foreach ($scenario in 0..3) { $expected += "DeleteExampleRejectsSuccessShapedHttpErrors($scenario)" }
+          }
+          if ($tests.Count -ne $count -or $expected.Count -ne $count) { throw "Expected $count deletion cases." }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

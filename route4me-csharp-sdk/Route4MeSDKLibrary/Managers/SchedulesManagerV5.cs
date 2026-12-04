@@ -203,12 +203,12 @@ namespace Route4MeSDKLibrary.Managers
         public ScheduleList DeleteSchedule(DeleteScheduleParameters parameters, out ResultResponse resultResponse)
         {
             var url = R4MEInfrastructureSettingsV5.Schedules;
-            var response = GetJsonObjectFromAPI<ScheduleList>(parameters,
+            var response = GetJsonObjectFromAPI<ScheduleReadResponse>(parameters,
                 url + $"/{parameters.ScheduleUid}",
                 HttpMethodType.Delete, false, true,
                 out resultResponse);
 
-            return response;
+            return response?.Response;
         }
 
         /// <summary>

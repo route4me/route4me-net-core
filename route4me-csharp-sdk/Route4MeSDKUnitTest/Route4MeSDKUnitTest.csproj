@@ -248,6 +248,7 @@
 
   <ItemGroup>
     <Compile Include="..\Route4MeSDKTest\Examples\API5\Schedules\GetScheduleExample.cs" Link="Examples\GetScheduleExample.cs" />
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\Schedules\DeleteScheduleExample.cs" Link="Examples\DeleteScheduleExample.cs" />
   </ItemGroup>
 
 </Project>
