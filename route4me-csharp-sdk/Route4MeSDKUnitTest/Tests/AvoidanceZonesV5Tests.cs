@@ -60,6 +60,8 @@ namespace Route4MeSDKUnitTest.Tests
         public static IEnumerable<TestCaseData> EmptyQueries() => Cases("EmptyQuery", 2);
         public static IEnumerable<TestCaseData> Cultures() => Cases("Culture", 3);
         public static IEnumerable<TestCaseData> ZeroFilters() => Cases("Zero", 3);
+        public static IEnumerable<TestCaseData> NonfiniteFilters() => Cases("Nonfinite", 9);
+        public static IEnumerable<TestCaseData> FiniteBoundaryFilters() => Cases("FiniteBoundary", 9);
         public static IEnumerable<TestCaseData> ContentShapes() => Cases("Content", 3);
         public static IEnumerable<TestCaseData> EnvelopeCases() => Cases("Envelope", 8);
         public static IEnumerable<TestCaseData> InvalidCases() => Cases("Invalid", 6);
@@ -168,6 +170,39 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(actual.Count, Is.EqualTo(1));
             Assert.That(actual[new[] { "position_lat", "position_lng", "distance" }[scenario]], Is.EqualTo("0"));
             AssertRequestAndDisposal();
+        }
+
+        [TestCaseSource(nameof(NonfiniteFilters))]
+        public void NonfiniteFiltersFailBeforeTransport(int scenario, bool asynchronous)
+        {
+            var field = scenario / 3;
+            var value = new[] { double.NaN, double.PositiveInfinity, double.NegativeInfinity }[scenario % 3];
+            var query = SingleFilter(field, value);
+            var error = Assert.ThrowsAsync<ArgumentOutOfRangeException>(async () => await Read(asynchronous, query));
+            Assert.That(error.ParamName, Is.EqualTo(new[] { "PositionLatitude", "PositionLongitude", "Distance" }[field]));
+            Assert.That(_handler.Count, Is.Zero);
+        }
+
+        [TestCaseSource(nameof(FiniteBoundaryFilters))]
+        public async Task FiniteValuesAreSentWithoutInventedBounds(int scenario, bool asynchronous)
+        {
+            var field = scenario / 3;
+            var value = new[] { double.MinValue, double.MaxValue, double.Epsilon }[scenario % 3];
+            var result = await Read(asynchronous, SingleFilter(field, value));
+            Assert.That(result.Item2, Is.Null);
+            var actual = NamedQuery();
+            Assert.That(actual.Count, Is.EqualTo(1));
+            Assert.That(actual[new[] { "position_lat", "position_lng", "distance" }[field]], Is.EqualTo(value.ToString("R", CultureInfo.InvariantCulture)));
+            AssertRequestAndDisposal();
+        }
+
+        private static AvoidanceZonesQuery SingleFilter(int field, double value)
+        {
+            var query = new AvoidanceZonesQuery();
+            if (field == 0) query.PositionLatitude = value;
+            else if (field == 1) query.PositionLongitude = value;
+            else query.Distance = value;
+            return query;
         }
 
         [TestCaseSource(nameof(ContentShapes))]
