@@ -1,0 +1,67 @@
+name: V5 activity feed
+
+on:
+  pull_request:
+    paths:
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Activities/ListAccountActivity.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ActivityFeedV5Tests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/ActivityFeedManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Activities/ActivityFeedPage.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Activities/ActivityFeedQuery.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - '.github/workflows/activity-feed-v5.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  activity-feed:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the documented example
+        shell: pwsh
+        run: |
+          $guide = Get-Content -Raw 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Activities/ListAccountActivity.md'
+          $blocks = [regex]::Matches($guide, '(?ms)^```csharp\r?\n(.*?)\r?\n```\r?$')
+          if ($blocks.Count -ne 1) { throw 'Expected one C# example.' }
+          $dir = Join-Path $env:RUNNER_TEMP 'ActivityFeedExample'
+          dotnet new console --framework net10.0 --no-restore --output $dir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.File]::WriteAllText((Join-Path $dir 'Program.cs'), $blocks[0].Groups[1].Value)
+          $project = Join-Path $dir 'ActivityFeedExample.csproj'
+          dotnet add $project reference route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build $project --configuration Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify activity feed requests and responses offline
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~ActivityFeedV5Tests --logger 'trx;LogFileName=activity-feed.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/activity-feed.trx
+          $cases = @($trx.TestRun.Results.UnitTestResult)
+          if ($cases.Count -ne 24 -or @($cases | Where-Object outcome -ne 'Passed').Count) { throw 'Expected 24 passing activity feed cases.' }
+
+  activity-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline activity quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
