@@ -356,7 +356,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         private static JsonSerializerSettings Settings(int mode) => new JsonSerializerSettings
         {
-            ContractResolver = mode == 2 ? new DataContractResolver() : null
+            ContractResolver = mode == 2 ? new Route4MeSDK.DataContractResolver() : null
         };
 
         [DataContract]
