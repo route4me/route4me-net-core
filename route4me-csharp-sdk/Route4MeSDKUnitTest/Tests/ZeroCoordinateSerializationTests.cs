@@ -127,7 +127,7 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
-        public enum CollectionLocation { Stops, Depots, NestedDepots, MixedNestedDepots, AllCollections }
+        public enum CollectionLocation { Stops, Depots, NestedDepots, MixedNestedDepots, AllCollections, OtherDepotData, CustomDepot }
 
         [Test]
         public async Task LegacyOptimizationPreservesSuppliedCoordinatesAndUnrelatedFields(
@@ -164,7 +164,7 @@ namespace Route4MeSDKUnitTest.Tests
                     var parameters = new OptimizationParameters { Parameters = new RouteParameters { RouteName = "Offline route" } };
                     if (location == CollectionLocation.Stops || location == CollectionLocation.AllCollections)
                         parameters.Addresses = points;
-                    if (location == CollectionLocation.Depots || location == CollectionLocation.AllCollections)
+                    if (location == CollectionLocation.Depots || location == CollectionLocation.AllCollections || location == CollectionLocation.OtherDepotData)
                         parameters.Depots = points;
                     if (location == CollectionLocation.NestedDepots) parameters.Parameters.Depots = points;
                     if (location == CollectionLocation.MixedNestedDepots || location == CollectionLocation.AllCollections)
@@ -174,6 +174,17 @@ namespace Route4MeSDKUnitTest.Tests
                         mixed[points.Length] = "2026-12-03T09:00:00+00:00";
                         mixed[points.Length + 1] = precise;
                         parameters.Parameters.Depots = mixed;
+                    }
+
+                    if (location == CollectionLocation.OtherDepotData)
+                        parameters.Parameters.Depots = new object[] { "label\r\n{\"lat\":2}", precise };
+
+                    if (location == CollectionLocation.CustomDepot)
+                    {
+                        var custom = new MultilineDepot();
+                        if (includeOrigin) custom.Latitude = 0;
+                        points[1] = custom;
+                        parameters.Depots = points;
                     }
 
                     DataObject response;
@@ -207,7 +218,21 @@ namespace Route4MeSDKUnitTest.Tests
                     else Assert.That(body.Property("addresses"), Is.Null);
                     if (parameters.Depots != null) AssertPointArray((JArray)body["depots"], includeOrigin, 6);
                     else Assert.That(body.Property("depots"), Is.Null);
-                    if (parameters.Parameters.Depots != null)
+                    if (location == CollectionLocation.CustomDepot)
+                    {
+                        var custom = (JObject)body["depots"][1];
+                        Assert.That(custom.First.Path, Does.EndWith(".__type"));
+                        Assert.That((decimal)custom["cost"], Is.EqualTo(precise));
+                        Assert.That(handler.Body, Does.Contain(MultilineDepotConverter.Fields));
+                    }
+                    if (location == CollectionLocation.OtherDepotData)
+                    {
+                        var metadata = (JArray)body["parameters"]["depots"];
+                        Assert.That(metadata.Count, Is.EqualTo(2));
+                        Assert.That((string)metadata[0], Is.EqualTo("label\r\n{\"lat\":2}"));
+                        Assert.That((decimal)metadata[1], Is.EqualTo(precise));
+                    }
+                    else if (parameters.Parameters.Depots != null)
                     {
                         var nested = (JArray)body["parameters"]["depots"];
                         AssertPointArray(nested, includeOrigin, parameters.Parameters.Depots.Length);
@@ -295,6 +320,24 @@ namespace Route4MeSDKUnitTest.Tests
                     }
                 }
             }
+        }
+
+        [DataContract]
+        [JsonConverter(typeof(MultilineDepotConverter))]
+        private sealed class MultilineDepot : Address
+        {
+        }
+
+        public sealed class MultilineDepotConverter : JsonConverter
+        {
+            public const string Fields = "\r\n\"__type\":\"fixture\",\n\"label\":\"😀 }\",\r\"cost\":1234567890123456789.123456789";
+
+            public override bool CanConvert(Type objectType) => objectType == typeof(MultilineDepot);
+            public override bool CanRead => false;
+            public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer) =>
+                writer.WriteRawValue("{" + Fields + "}");
+            public override object ReadJson(JsonReader reader, Type type, object value, JsonSerializer serializer) =>
+                throw new NotSupportedException();
         }
 
         [DataContract]
