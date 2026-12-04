@@ -28,6 +28,7 @@ using Route4MeSDKLibrary.QueryTypes;
 using Address = Route4MeSDK.DataTypes.Address;
 using AddressBookContact = Route4MeSDK.DataTypes.AddressBookContact;
 using AddressBookContactsResponse = Route4MeSDK.DataTypes.AddressBookContactsResponse;
+using DataMemberAttribute = System.Runtime.Serialization.DataMemberAttribute;
 using DataObject = Route4MeSDK.DataTypes.DataObject;
 using DataObjectRoute = Route4MeSDK.DataTypes.DataObjectRoute;
 using RouteParameters = Route4MeSDK.DataTypes.RouteParameters;
@@ -3584,58 +3585,7 @@ namespace Route4MeSDK
 
             if (response != null && response.Total > 0)
             {
-                var orderedPropertyNames =
-                    R4MeUtils.OrderPropertiesByPosition<AddressBookContact>(response.Fields.ToList(), out errorString);
-
-                foreach (var contactObjects in response.Results)
-                {
-                    var contactFromObject = new AddressBookContact();
-                    foreach (var propertyName in orderedPropertyNames)
-                    {
-                        var value = contactObjects[orderedPropertyNames.IndexOf(propertyName)];
-
-                        var valueType = value != null ? value.GetType().Name : "";
-
-                        var propInfo = typeof(AddressBookContact).GetProperty(propertyName);
-                        //Console.WriteLine(valueType);
-
-                        switch (propertyName)
-                        {
-                            case "address_custom_data":
-                                //var customData = R4MeUtils.ToDictionary<string>(value);
-                                var customData =
-                                    R4MeUtils.ToObject<Dictionary<string, string>>(value, out var errorString1);
-                                if (errorString1 == "")
-                                    propInfo.SetValue(contactFromObject, customData);
-                                else
-                                    propInfo.SetValue(contactFromObject,
-                                        new Dictionary<string, string> { { "<WRONG DATA>", "<WRONG DATA>" } });
-                                break;
-                            case "schedule":
-                                var schedules = R4MeUtils.ToObject<Schedule[]>(value, out var errorString2);
-                                if (errorString2 == "")
-                                    propInfo.SetValue(contactFromObject, schedules);
-                                else
-                                    propInfo.SetValue(contactFromObject, null);
-                                break;
-                            case "schedule_blacklist":
-                                var scheduleBlackList = R4MeUtils.ToObject<string[]>(value, out var errorString3);
-                                if (errorString3 == "")
-                                    propInfo.SetValue(contactFromObject, scheduleBlackList);
-                                else
-                                    propInfo.SetValue(contactFromObject, new[] { "<WRONG DATA>" });
-                                break;
-                            default:
-                                var convertedValue = valueType != ""
-                                    ? R4MeUtils.ConvertObjectToPropertyType(value, propInfo)
-                                    : value;
-                                propInfo.SetValue(contactFromObject, convertedValue);
-                                break;
-                        }
-                    }
-
-                    contactsFromObjects.Add(contactFromObject);
-                }
+                contactsFromObjects = ConvertSearchAddressBookContacts(response, out errorString);
             }
             else
             {
@@ -3675,58 +3625,7 @@ namespace Route4MeSDK
             string errorString;
             if (response.Item1 != null && response.Item1.Total > 0)
             {
-                var orderedPropertyNames =
-                    R4MeUtils.OrderPropertiesByPosition<AddressBookContact>(response.Item1.Fields.ToList(), out errorString);
-
-                foreach (var contactObjects in response.Item1.Results)
-                {
-                    var contactFromObject = new AddressBookContact();
-                    foreach (var propertyName in orderedPropertyNames)
-                    {
-                        var value = contactObjects[orderedPropertyNames.IndexOf(propertyName)];
-
-                        var valueType = value != null ? value.GetType().Name : "";
-
-                        var propInfo = typeof(AddressBookContact).GetProperty(propertyName);
-                        //Console.WriteLine(valueType);
-
-                        switch (propertyName)
-                        {
-                            case "address_custom_data":
-                                //var customData = R4MeUtils.ToDictionary<string>(value);
-                                var customData =
-                                    R4MeUtils.ToObject<Dictionary<string, string>>(value, out var errorString1);
-                                if (errorString1 == "")
-                                    propInfo.SetValue(contactFromObject, customData);
-                                else
-                                    propInfo.SetValue(contactFromObject,
-                                        new Dictionary<string, string> { { "<WRONG DATA>", "<WRONG DATA>" } });
-                                break;
-                            case "schedule":
-                                var schedules = R4MeUtils.ToObject<Schedule[]>(value, out var errorString2);
-                                if (errorString2 == "")
-                                    propInfo.SetValue(contactFromObject, schedules);
-                                else
-                                    propInfo.SetValue(contactFromObject, null);
-                                break;
-                            case "schedule_blacklist":
-                                var scheduleBlackList = R4MeUtils.ToObject<string[]>(value, out var errorString3);
-                                if (errorString3 == "")
-                                    propInfo.SetValue(contactFromObject, scheduleBlackList);
-                                else
-                                    propInfo.SetValue(contactFromObject, new[] { "<WRONG DATA>" });
-                                break;
-                            default:
-                                var convertedValue = valueType != ""
-                                    ? R4MeUtils.ConvertObjectToPropertyType(value, propInfo)
-                                    : value;
-                                propInfo.SetValue(contactFromObject, convertedValue);
-                                break;
-                        }
-                    }
-
-                    contactsFromObjects.Add(contactFromObject);
-                }
+                contactsFromObjects = ConvertSearchAddressBookContacts(response.Item1, out errorString);
             }
             else
             {
@@ -3734,6 +3633,64 @@ namespace Route4MeSDK
             }
 
             return new Tuple<SearchAddressBookLocationResponse, List<AddressBookContact>, string>(response.Item1, contactsFromObjects, errorString);
+        }
+
+        private static List<AddressBookContact> ConvertSearchAddressBookContacts(
+            SearchAddressBookLocationResponse response, out string errorString)
+        {
+            errorString = "";
+            var contacts = new List<AddressBookContact>();
+            var properties = typeof(AddressBookContact).GetProperties();
+            var seenFields = new HashSet<string>(StringComparer.Ordinal);
+            var fieldProperties = response.Fields.Select(fieldName =>
+            {
+                // Keep the first exact column name while retaining every original wire position.
+                if (!seenFields.Add(fieldName)) return null;
+                return properties.FirstOrDefault(property => property.Name == fieldName ||
+                    property.GetCustomAttributes(typeof(DataMemberAttribute), false)
+                        .Cast<DataMemberAttribute>().Any(attribute => attribute.Name == fieldName));
+            }).ToArray();
+
+            if (fieldProperties.Any(property => property == null))
+                errorString = "Some of the properties have the wrong name";
+
+            foreach (var values in response.Results)
+            {
+                var contact = new AddressBookContact();
+                for (var index = 0; index < fieldProperties.Length; index++)
+                {
+                    var property = fieldProperties[index];
+                    if (property == null) continue;
+
+                    var value = values[index];
+                    switch (property.Name)
+                    {
+                        case nameof(AddressBookContact.AddressCustomData):
+                            var customData = R4MeUtils.ToObject<Dictionary<string, string>>(value, out var customDataError);
+                            property.SetValue(contact, customDataError == ""
+                                ? customData
+                                : new Dictionary<string, string> { { "<WRONG DATA>", "<WRONG DATA>" } });
+                            break;
+                        case nameof(AddressBookContact.Schedule):
+                            var schedules = R4MeUtils.ToObject<Schedule[]>(value, out var scheduleError);
+                            property.SetValue(contact, scheduleError == "" ? schedules : null);
+                            break;
+                        case nameof(AddressBookContact.ScheduleBlacklist):
+                            var blacklist = R4MeUtils.ToObject<string[]>(value, out var blacklistError);
+                            property.SetValue(contact, blacklistError == "" ? blacklist : new[] { "<WRONG DATA>" });
+                            break;
+                        default:
+                            property.SetValue(contact, value == null
+                                ? null
+                                : R4MeUtils.ConvertObjectToPropertyType(value, property));
+                            break;
+                    }
+                }
+
+                contacts.Add(contact);
+            }
+
+            return contacts;
         }
 
         /// <summary>
