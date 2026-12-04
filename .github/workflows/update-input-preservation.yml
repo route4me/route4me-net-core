@@ -4,9 +4,12 @@ on:
   pull_request:
     paths:
       - '.github/workflows/update-input-preservation.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/AddressBookParameters.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/UpdateInputPreservationTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AddressBookLocationInputPreservationTests.cs'
 
 permissions:
   contents: read
@@ -24,13 +27,13 @@ jobs:
         shell: pwsh
         run: |
           $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
-          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.UpdateInputPreservationTests' --logger 'trx;LogFileName=update-input-preservation.trx' --results-directory TestResults
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.UpdateInputPreservationTests|FullyQualifiedName~Route4MeSDKUnitTest.Tests.AddressBookLocationInputPreservationTests' --logger 'trx;LogFileName=update-input-preservation.trx' --results-directory TestResults
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/update-input-preservation.trx'
           $tests = @($result.TestRun.Results.UnitTestResult)
-          $expected = @('SyncSchedulePreservesInputOnSuccess', 'SyncSchedulePreservesInputOnFailure', 'AsyncScheduleKeepsExistingPayload', 'SyncCapacityProfilePreservesInputOnSuccess', 'SyncCapacityProfilePreservesInputOnFailure', 'AsyncCapacityProfilePreservesInputOnSuccess', 'AsyncCapacityProfilePreservesInputOnFailure')
-          if ($tests.Count -ne $expected.Count) { throw 'Expected all seven update input tests to run.' }
+          $expected = @('SyncSchedulePreservesInputOnSuccess', 'SyncSchedulePreservesInputOnFailure', 'AsyncScheduleKeepsExistingPayload', 'SyncCapacityProfilePreservesInputOnSuccess', 'SyncCapacityProfilePreservesInputOnFailure', 'AsyncCapacityProfilePreservesInputOnSuccess', 'AsyncCapacityProfilePreservesInputOnFailure', 'SyncNullIdSuccess', 'AsyncNullIdSuccess', 'SyncNullIdFailure', 'AsyncNullIdFailure', 'SyncEmptyIdSuccess', 'AsyncEmptyIdSuccess', 'SyncEmptyIdFailure', 'AsyncEmptyIdFailure', 'SyncSingleIdSuccess', 'AsyncSingleIdSuccess', 'SyncSingleIdFailure', 'AsyncSingleIdFailure', 'SyncDuplicateIdsSuccess', 'AsyncDuplicateIdsSuccess', 'SyncDuplicateIdsFailure', 'AsyncDuplicateIdsFailure', 'SyncMultipleIdsSuccess', 'AsyncMultipleIdsSuccess', 'SyncMultipleIdsFailure', 'AsyncMultipleIdsFailure', 'SyncRawIdSuccess', 'AsyncRawIdSuccess', 'SyncRawIdFailure', 'AsyncRawIdFailure')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 31 input preservation tests to run.' }
           foreach ($case in $expected) {
             $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
             if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
