@@ -1,0 +1,49 @@
+name: Offline telematics vendor feature regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/telematics-vendor-features.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TelematicsVendors.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/VendorsComparison.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/**'
+
+permissions:
+  contents: read
+
+jobs:
+  vendor-features:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run in-memory public vendor request regressions
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~TelematicsVendorFeatureTests --logger 'trx;LogFileName=vendor-features.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/vendor-features.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            foreach ($name in @('SearchPreservesFeatureData', 'CatalogPreservesFeatureData', 'MalformedJsonRetainsErrorResult', 'SearchPreservesQueryAndOldFields', 'UnsetFeaturesPreserveExistingSerialization')) {
+              foreach ($mode in @('False', 'True')) { "${name}($mode)" }
+            }
+            foreach ($shape in @('missing', 'null', 'empty', 'null-entry')) {
+              foreach ($mode in @('false', 'true')) { "Optional_${shape}_$mode" }
+            }
+            foreach ($shape in 0..3) {
+              foreach ($mode in @('false', 'true')) { "Envelope_${shape}_$mode" }
+            }
+            foreach ($status in @(400, 503)) {
+              foreach ($mode in @('False', 'True')) { "HttpFailuresDoNotReturnSuccessShapedData($status,$mode)" }
+            }
+          )
+          if ($tests.Count -ne 30 -or $expected.Count -ne 30) { throw 'Expected all 30 vendor feature cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
