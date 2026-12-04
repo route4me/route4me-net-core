@@ -454,8 +454,11 @@ namespace Route4MeSDK
         /// <param name="routeParameters">The route parameters containg a route ID</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>A route object</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public DataObjectRoute GetRoute(RouteParametersQuery routeParameters, out string errorString)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = GetJsonObjectFromAPI<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get,
@@ -477,8 +480,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="routeParameters">The route parameters containg a route ID</param>
         /// <returns>A route object</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public async Task<Tuple<DataObjectRoute, string>> GetRouteAsync(RouteParametersQuery routeParameters)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = await GetJsonObjectFromAPIAsync<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get, null, false, true).ConfigureAwait(false);
@@ -517,8 +523,11 @@ namespace Route4MeSDK
         /// <param name="routeParameters">The route parameters containing the parameters: offset, limit</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>An array of the routes</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out string errorString)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get,
@@ -544,8 +553,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="routeParameters">The route parameters containing the parameters: offset, limit</param>
         /// <returns>An array of the routes</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public async Task<Tuple<DataObjectRoute[], string>> GetRoutesAsync(RouteParametersQuery routeParameters)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = await GetJsonObjectFromAPIAsync<DataObjectRoute[]>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get, null, false, true).ConfigureAwait(false);
@@ -611,8 +623,11 @@ namespace Route4MeSDK
         /// <param name="routeParameters">The route parameters</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>A route</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public DataObjectRoute UpdateRoute(RouteParametersQuery routeParameters, out string errorString)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = GetJsonObjectFromAPI<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Put,
@@ -630,8 +645,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="routeParameters">The route parameters</param>
         /// <returns>A route</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public async Task<Tuple<DataObjectRoute, string>> UpdateRouteAsync(RouteParametersQuery routeParameters)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = await GetJsonObjectFromAPIAsync<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Put, null, false, true).ConfigureAwait(false);
