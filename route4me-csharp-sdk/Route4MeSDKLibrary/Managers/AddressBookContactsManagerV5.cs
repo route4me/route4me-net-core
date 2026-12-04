@@ -5,6 +5,9 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -25,6 +28,54 @@ namespace Route4MeSDKLibrary.Managers
 
         public AddressBookContactsManagerV5(string apiKey, ILogger logger) : base(apiKey, logger)
         {
+        }
+
+        /// <summary>Reads address-book contacts matching the supplied V5 group rules.</summary>
+        /// <param name="request">JSON body with a rules object. Other supplied JSON fields are sent unchanged.</param>
+        /// <param name="resultResponse">Transport or response-reading error, if any.</param>
+        /// <param name="display">Optional all, routed, or unrouted filter; null omits the query parameter.</param>
+        /// <returns>The complete JSON envelope. Missing/null results are not replaced by an empty array.</returns>
+        /// <exception cref="ArgumentNullException">The request is null.</exception>
+        /// <exception cref="ArgumentException">Rules is not an object or display is unsupported.</exception>
+        public JObject FilterAddressBookContactsByGroupRules(JObject request, out ResultResponse resultResponse, string display = null)
+        {
+            var parameters = AddressBookGroupFilterRequest(request, display);
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                var text = GetJsonObjectFromAPI<string>(parameters, R4MEInfrastructureSettingsV5.ContactsFilterByGroupRules,
+                    HttpMethodType.Post, content, true, false, out resultResponse);
+                return resultResponse == null ? AddressBookGroupFilterResponseReader.Read(text, out resultResponse) : null;
+            }
+        }
+
+        /// <summary>Reads address-book contacts matching V5 group rules asynchronously.</summary>
+        /// <param name="request">JSON body with a rules object; no default rules or fields are inserted.</param>
+        /// <param name="display">Optional all, routed, or unrouted filter; null omits it.</param>
+        /// <returns>The complete JSON envelope and transport or response-reading error.</returns>
+        /// <exception cref="ArgumentNullException">The request is null.</exception>
+        /// <exception cref="ArgumentException">Rules is not an object or display is unsupported.</exception>
+        public async Task<Tuple<JObject, ResultResponse>> FilterAddressBookContactsByGroupRulesAsync(JObject request, string display = null)
+        {
+            var parameters = AddressBookGroupFilterRequest(request, display);
+            using (var content = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json"))
+            {
+                var result = await GetJsonObjectFromAPIAsync<string>(parameters, R4MEInfrastructureSettingsV5.ContactsFilterByGroupRules,
+                    HttpMethodType.Post, content, false, true).ConfigureAwait(false);
+                if (result.Item2 != null) return Tuple.Create<JObject, ResultResponse>(null, result.Item2);
+                var response = AddressBookGroupFilterResponseReader.Read(result.Item1, out var error);
+                return Tuple.Create(response, error);
+            }
+        }
+
+        private static GenericParameters AddressBookGroupFilterRequest(JObject request, string display)
+        {
+            if (request == null) throw new ArgumentNullException(nameof(request));
+            if (!(request["rules"] is JObject)) throw new ArgumentException("A rules object is required.", nameof(request));
+            if (display != null && display != "all" && display != "routed" && display != "unrouted")
+                throw new ArgumentException("Display must be all, routed, unrouted, or null.", nameof(display));
+            var parameters = new GenericParameters();
+            if (display != null) parameters.ParametersCollection.Add("display", display);
+            return parameters;
         }
 
         /// <summary>

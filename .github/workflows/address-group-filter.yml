@@ -1,0 +1,75 @@
+name: Offline address-book group filtering
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/address-group-filter.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookGroupFilterResponseReader.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/AddressBookGroupFilterExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/GROUP_FILTER.md'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AddressBookGroupFilterTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  address-group-filter:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the real example project without running other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Verify group-filter reads and the compiled example with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.AddressBookGroupFilterTests' --logger 'trx;LogFileName=address-group-filter.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/address-group-filter.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $groups = @{ Wire = 4; Envelope = 5; Invalid = 13; Http = 8; Owner = 4; Example = 3; Unavailable = 5; Transport = 2; Display = 4; Input = 7; File = 8; Body = 2 }
+          $expected = @(
+            foreach ($group in $groups.GetEnumerator()) {
+              foreach ($scenario in 0..($group.Value - 1)) {
+                foreach ($mode in 0..1) { "$($group.Key)_${scenario}_${mode}" }
+              }
+            }
+            'MissingKeyMakesNoRequest(False)'
+            'MissingKeyMakesNoRequest(True)'
+            foreach ($scenario in 0..6) { "InvalidArgumentsMakeNoRequest($scenario)" }
+            'HelpNeedsNoKeyOrRequest'
+          )
+          if ($tests.Count -ne 140 -or $expected.Count -ne 140) { throw 'Expected all 140 address-book group cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  address-group-filter-quality:
+    # The standard quality workflow targets master; this dependency PR needs the same hosted checks.
+    if: github.base_ref != 'master'
+    name: Offline address-book group filtering quality
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
