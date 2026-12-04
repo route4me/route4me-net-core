@@ -89,6 +89,7 @@ namespace Route4MeSDKUnitTest.Tests
                 foreach (var response in _responses)
                 {
                     response.ThrowOnDispose = false;
+                    ((ContentProbe)response.Content).ThrowOnDispose = false;
                     if (response.DisposeCalls == 0) response.Dispose();
                 }
                 _handler.Dispose();
@@ -306,10 +307,15 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(1)]
         [TestCase(2)]
         [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        [TestCase(6)]
+        [TestCase(7)]
         public async Task CleanupFailureDoesNotReplaceRetryOrCallbackOutcome(int scenario)
         {
-            _handler.ThrowOnResponseDispose = true;
-            if (scenario >= 2)
+            _handler.ThrowOnResponseDispose = scenario < 4;
+            _handler.ThrowOnContentDispose = scenario >= 4;
+            if (scenario % 4 >= 2)
             {
                 Route4MeConfig.OnRetry = (exception, delay, attempt, context) =>
                 {
@@ -318,7 +324,7 @@ namespace Route4MeSDKUnitTest.Tests
                 };
             }
             var result = await CallPublic(scenario % 2 != 0, false);
-            if (scenario < 2)
+            if (scenario % 4 < 2)
             {
                 AssertSuccess(result);
                 AssertOwners(2, true);
@@ -427,6 +433,7 @@ namespace Route4MeSDKUnitTest.Tests
             public HttpStatusCode FailureStatus { get; set; } = HttpStatusCode.ServiceUnavailable;
             public string FinalBody { get; set; } = SuccessBody;
             public bool ThrowOnResponseDispose { get; set; }
+            public bool ThrowOnContentDispose { get; set; }
             public List<string> Bodies { get; } = new List<string>();
             public List<HttpContent> RequestContents { get; } = new List<HttpContent>();
 
@@ -447,6 +454,7 @@ namespace Route4MeSDKUnitTest.Tests
                     Calls <= Failures ? SuccessBody : FinalBody);
                 response.RequestMessage = request;
                 response.ThrowOnDispose = Calls <= Failures && ThrowOnResponseDispose;
+                ((ContentProbe)response.Content).ThrowOnDispose = Calls <= Failures && ThrowOnContentDispose;
                 return response;
             }
         }
@@ -468,10 +476,12 @@ namespace Route4MeSDKUnitTest.Tests
         {
             public ContentProbe(string body) : base(new MemoryStream(Encoding.UTF8.GetBytes(body))) { }
             public int DisposeCalls { get; private set; }
+            public bool ThrowOnDispose { get; set; }
             protected override void Dispose(bool disposing)
             {
                 if (disposing) DisposeCalls++;
                 base.Dispose(disposing);
+                if (disposing && ThrowOnDispose) throw new InvalidOperationException("synthetic content disposal failure");
             }
         }
     }
