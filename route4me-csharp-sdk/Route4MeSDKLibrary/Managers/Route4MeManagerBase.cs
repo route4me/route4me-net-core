@@ -212,7 +212,7 @@ namespace Route4MeSDKLibrary.Managers
                                     content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                                 }
 
-                                HttpResponseMessage response = await HttpResiliencePolicy.GetAsyncPolicy()
+                                using (var response = await HttpResiliencePolicy.GetAsyncPolicy()
                                     .ExecuteAsync(async () =>
                                     {
                                         if (isPut)
@@ -240,19 +240,20 @@ namespace Route4MeSDKLibrary.Managers
                                                 .ConfigureAwait(false);
                                         }
                                     })
-                                    .ConfigureAwait(false);
-
-                                if (response.IsSuccessStatusCode)
+                                    .ConfigureAwait(false))
                                 {
-                                    if (!(response.Content is StreamContent))
-                                        jobId = ExtractJobId(response);
-                                    var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-                                    result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
-                                }
-                                else
-                                {
-                                    var message = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                                    resultResponse = CreateWriteError(response.Content, message);
+                                    if (response.IsSuccessStatusCode)
+                                    {
+                                        if (!(response.Content is StreamContent))
+                                            jobId = ExtractJobId(response);
+                                        var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                                        result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
+                                    }
+                                    else
+                                    {
+                                        var message = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                                        resultResponse = CreateWriteError(response.Content, message);
+                                    }
                                 }
 
                                 break;
@@ -452,7 +453,7 @@ namespace Route4MeSDKLibrary.Managers
                                     content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                                 }
 
-                                var response = HttpResiliencePolicy.GetSyncPolicy()
+                                using (var response = HttpResiliencePolicy.GetSyncPolicy()
                                     .Execute(() =>
                                     {
                                         Task<HttpResponseMessage> task;
@@ -484,18 +485,19 @@ namespace Route4MeSDKLibrary.Managers
 
                                         task.Wait();
                                         return task.Result;
-                                    });
-
-                                // Check if successful
-                                if (response.IsSuccessStatusCode)
+                                    }))
                                 {
-                                    var stream = response.Content.ReadAsStreamAsync().Result;
-                                    result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
-                                }
-                                else
-                                {
-                                    var message = response.Content.ReadAsStringAsync().Result;
-                                    resultResponse = CreateWriteError(response.Content, message);
+                                    // Check if successful
+                                    if (response.IsSuccessStatusCode)
+                                    {
+                                        var stream = response.Content.ReadAsStreamAsync().Result;
+                                        result = ReadSuccessfulWriteResponse<T>(response, stream, isString, parseWithNewtonJson);
+                                    }
+                                    else
+                                    {
+                                        var message = response.Content.ReadAsStringAsync().Result;
+                                        resultResponse = CreateWriteError(response.Content, message);
+                                    }
                                 }
 
                                 break;

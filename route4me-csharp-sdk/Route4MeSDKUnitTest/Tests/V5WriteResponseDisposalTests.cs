@@ -24,7 +24,7 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class V5WriteResponseDisposalTests
     {
-        private const int ExpectedFinalDisposals = 0;
+        private const int ExpectedFinalDisposals = 1;
         private const string VehicleId = "0123456789ABCDEF0123456789ABCDEF";
         private const string JobId = "db359ae7-ae31-4f36-9ef2-5764fdd29f2a";
         private const string Locations = "{\"items\":[{\"address_id\":42}],\"total_items_count\":1}";
