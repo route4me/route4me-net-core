@@ -9,6 +9,8 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Newtonsoft.Json;
+
 using NUnit.Framework;
 
 using Route4MeSDK;
@@ -29,6 +31,17 @@ namespace Route4MeSDKUnitTest.Tests
         private object _cacheLock;
         private object _previousClient;
         private SearchResponseHandler _handler;
+
+        public static IEnumerable<TestCaseData> IdenticalClrCases() => Cases("ExactDuplicate", 3);
+        public static IEnumerable<TestCaseData> TrailingColumnCases() => Cases("TrailingDuplicate", 4);
+        public static IEnumerable<TestCaseData> AliasCases() => Cases("DistinctAliases", 2);
+
+        private static IEnumerable<TestCaseData> Cases(string name, int count)
+        {
+            for (int scenario = 0; scenario < count; scenario++)
+                for (int mode = 0; mode < 2; mode++)
+                    yield return new TestCaseData(scenario, mode == 1).SetName($"{name}_{scenario}_{mode}");
+        }
 
         [SetUp]
         public void InstallInMemoryTransport()
@@ -138,11 +151,91 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(result.Item2[0].ScheduleBlacklist, Is.Null);
         }
 
+        [TestCaseSource(nameof(IdenticalClrCases))]
+        public async Task IdenticalClrColumnsKeepFirstValueAndWarning(int scenario, bool useAsync)
+        {
+            var first = new[] { "first value", null, "" }[scenario];
+            var fields = new[] { "FirstName", "FirstName" };
+            var result = await Search(Columns(fields, new object[] { first, "later value" }), useAsync);
+
+            Assert.That(result.Item2, Has.Count.EqualTo(1));
+            Assert.That(result.Item2[0].FirstName, Is.EqualTo(first));
+            Assert.That(result.Item3, Is.EqualTo("Some of the properties have the wrong name"));
+            Assert.That(result.Item1.Fields, Is.EqualTo(fields));
+        }
+
+        [TestCaseSource(nameof(TrailingColumnCases))]
+        public async Task DuplicateClrColumnsDoNotShiftDistinctWireValues(int scenario, bool useAsync)
+        {
+            string[] fields;
+            object[] values;
+            if (scenario == 0)
+            {
+                fields = new[] { "FirstName", "FirstName", "LastName" };
+                values = new object[] { "first value", "ignored duplicate", "last value" };
+            }
+            else if (scenario == 1)
+            {
+                fields = new[] { "FirstName", "FirstName", "AddressId" };
+                values = new object[] { "first value", "ignored duplicate", 42 };
+            }
+            else if (scenario == 2)
+            {
+                fields = new[] { "FirstName", "FirstName", "future_field", "LastName" };
+                values = new object[] { "first value", "ignored duplicate", new { nested = true }, "last value" };
+            }
+            else
+            {
+                fields = new[] { "FirstName", "LastName", "FirstName" };
+                values = new object[] { "first value", "last value", "ignored duplicate" };
+            }
+            var result = await Search(Columns(fields, values), useAsync);
+
+            Assert.That(result.Item2, Has.Count.EqualTo(1));
+            Assert.That(result.Item2[0].FirstName, Is.EqualTo("first value"));
+            if (scenario == 1) Assert.That(result.Item2[0].AddressId, Is.EqualTo(42));
+            else Assert.That(result.Item2[0].LastName, Is.EqualTo("last value"));
+            Assert.That(result.Item3, Is.EqualTo("Some of the properties have the wrong name"));
+            Assert.That(result.Item1.Fields, Is.EqualTo(fields));
+        }
+
+        [TestCaseSource(nameof(AliasCases))]
+        public async Task DifferentApiAndClrSpellingsRemainDistinctColumns(int scenario, bool useAsync)
+        {
+            var fields = scenario == 0
+                ? new[] { "first_name", "FirstName", "LastName" }
+                : new[] { "FirstName", "first_name", "LastName" };
+            var result = await Search(Columns(fields, new object[] { "earlier alias", "later alias", "last value" }), useAsync);
+
+            Assert.That(result.Item2[0].FirstName, Is.EqualTo("later alias"));
+            Assert.That(result.Item2[0].LastName, Is.EqualTo("last value"));
+            Assert.That(result.Item3, Is.Empty);
+            Assert.That(result.Item1.Fields, Is.EqualTo(fields));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task IdenticalApiColumnsKeepFirstValueAndFollowingColumn(bool useAsync)
+        {
+            var fields = new[] { "first_name", "first_name", "last_name" };
+            var result = await Search(Columns(fields, new object[] { "first value", "ignored duplicate", "last value" }), useAsync);
+
+            Assert.That(result.Item2[0].FirstName, Is.EqualTo("first value"));
+            Assert.That(result.Item2[0].LastName, Is.EqualTo("last value"));
+            Assert.That(result.Item3, Is.EqualTo("Some of the properties have the wrong name"));
+            Assert.That(result.Item1.Fields, Is.EqualTo(fields));
+        }
+
+        private static string Columns(string[] fields, object[] values)
+        {
+            return JsonConvert.SerializeObject(new { total = 1, fields, results = new[] { values } });
+        }
+
         private async Task<Tuple<SearchAddressBookLocationResponse, List<AddressBookContact>, string>> Search(
             string payload, bool useAsync)
         {
             _handler.Payload = payload;
-            var manager = new Route4MeManager("unused");
+            var manager = new Route4MeManager("");
             var parameters = new AddressBookParameters { Fields = "address_id" };
             Tuple<SearchAddressBookLocationResponse, List<AddressBookContact>, string> result;
             if (useAsync)
