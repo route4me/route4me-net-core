@@ -128,12 +128,12 @@ namespace Route4MeSDKLibrary.Managers
         public ScheduleList GetSchedule(string scheduleUid, out ResultResponse resultResponse)
         {
             var url = R4MEInfrastructureSettingsV5.Schedules;
-            var response = GetJsonObjectFromAPI<ScheduleList>(new GenericParameters(),
+            var response = GetJsonObjectFromAPI<ScheduleReadResponse>(new GenericParameters(),
                 url + $"/{scheduleUid}",
                 HttpMethodType.Get, false, true,
                 out resultResponse);
 
-            return response;
+            return response?.Response;
         }
 
         /// <summary>
@@ -145,14 +145,14 @@ namespace Route4MeSDKLibrary.Managers
         {
             var url = R4MEInfrastructureSettingsV5.Schedules;
 
-            var result = await GetJsonObjectFromAPIAsync<ScheduleList>(new GenericParameters(),
+            var result = await GetJsonObjectFromAPIAsync<ScheduleReadResponse>(new GenericParameters(),
                 url + $"/{scheduleUid}",
                 HttpMethodType.Get,
                 null,
                 true,
                 false).ConfigureAwait(false);
 
-            return new Tuple<ScheduleList, ResultResponse>(result.Item1, result.Item2);
+            return new Tuple<ScheduleList, ResultResponse>(result.Item1?.Response, result.Item2);
         }
 
         /// <summary>
@@ -203,12 +203,12 @@ namespace Route4MeSDKLibrary.Managers
         public ScheduleList DeleteSchedule(DeleteScheduleParameters parameters, out ResultResponse resultResponse)
         {
             var url = R4MEInfrastructureSettingsV5.Schedules;
-            var response = GetJsonObjectFromAPI<ScheduleList>(parameters,
+            var response = GetJsonObjectFromAPI<ScheduleReadResponse>(parameters,
                 url + $"/{parameters.ScheduleUid}",
                 HttpMethodType.Delete, false, true,
                 out resultResponse);
 
-            return response;
+            return response?.Response;
         }
 
         /// <summary>
