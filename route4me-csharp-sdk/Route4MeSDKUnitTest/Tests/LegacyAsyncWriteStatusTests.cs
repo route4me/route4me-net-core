@@ -28,8 +28,6 @@ namespace Route4MeSDKUnitTest.Tests
     [NonParallelizable]
     public class LegacyAsyncWriteStatusTests
     {
-        // Baseline characterizes the current async guard before changing SDK code.
-        private static readonly bool AcceptsAllSuccessfulStatuses = false;
         private const string Payload = "{\"result\":\"OK\",\"affected\":1,\"data\":{\"order_custom_field_id\":4102444800,\"order_custom_field_name\":\"fixture-name\",\"order_custom_field_label\":\"Montréal 東京\"}}";
         private static readonly string[] MissingBodies = { "", "null", "{" };
         private static readonly string[] FailedBodies = { "{\"errors\":[\"invalid fixture\",\"second diagnostic\"]}", Payload, "not JSON", "" };
@@ -101,16 +99,8 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.ContentKind = content;
             var result = await Invoke(verb, true);
             TestContext.WriteLine($"Async write {verb}, status {status}, content {content}: hasResult={result.Item1 != null}.");
-            if (ExpectedAsyncSuccess(status))
-            {
-                AssertResult(result.Item1);
-                Assert.That(result.Item2, Is.Empty);
-            }
-            else
-            {
-                Assert.That(result.Item1, Is.Null);
-                Assert.That(result.Item2, Does.StartWith("Response: ").And.Contain(Payload));
-            }
+            AssertResult(result.Item1);
+            Assert.That(result.Item2, Is.Empty);
             AssertCustomFieldRequests(verb, 1);
 
             // #271 already handles all 2xx synchronous writes; 303 remains an async-only legacy exception.
@@ -124,8 +114,7 @@ namespace Route4MeSDKUnitTest.Tests
             {
                 AssertResult(control.Item1);
                 Assert.That(control.Item2, Is.Empty);
-                if (ExpectedAsyncSuccess(status))
-                    Assert.That(JsonConvert.SerializeObject(result.Item1), Is.EqualTo(JsonConvert.SerializeObject(control.Item1)));
+                Assert.That(JsonConvert.SerializeObject(result.Item1), Is.EqualTo(JsonConvert.SerializeObject(control.Item1)));
             }
             AssertCustomFieldRequests(verb, 2);
         }
@@ -137,7 +126,7 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.Body = MissingBodies[body];
             var result = await Invoke(verb, true);
             Assert.That(result.Item1, Is.Null);
-            if (body == 1 && ExpectedAsyncSuccess(status))
+            if (body == 1)
                 Assert.That(result.Item2, Is.Empty, "A JSON null remains a null result, not an invented success object.");
             else
                 Assert.That(result.Item2, Is.Not.Null.And.Not.Empty);
@@ -164,7 +153,7 @@ namespace Route4MeSDKUnitTest.Tests
         {
             _handler.Status = status;
             var result = await Invoke(0, true);
-            if (ExpectedAsyncSuccess(status))
+            if (status == 299)
             {
                 AssertResult(result.Item1);
                 Assert.That(result.Item2, Is.Empty);
@@ -213,28 +202,15 @@ namespace Route4MeSDKUnitTest.Tests
                 value = response.Item1;
                 error = response.Item2;
             }
-            if (ExpectedAsyncSuccess(status))
-            {
-                Assert.That(error, Is.Empty);
-                if (parser == 1) Assert.That(value, Is.EqualTo(_handler.Body));
-                else if (status == 204) Assert.That(value, Is.Null);
-                else Assert.That(((DataObject)value).OptimizationProblemId, Is.EqualTo("fixture-optimization"));
-            }
-            else
-            {
-                Assert.That(value, Is.Null);
-                Assert.That(error, Is.Not.Null.And.Not.Empty);
-            }
+            Assert.That(error, Is.Empty);
+            if (parser == 1) Assert.That(value, Is.EqualTo(_handler.Body));
+            else if (status == 204) Assert.That(value, Is.Null);
+            else Assert.That(((DataObject)value).OptimizationProblemId, Is.EqualTo("fixture-optimization"));
             Assert.That(_handler.Requests.Count, Is.EqualTo(1));
             var request = _handler.Requests.Single();
             Assert.That(request.Method, Is.EqualTo(HttpMethod.Post));
             Assert.That(request.Uri.AbsolutePath, Is.EqualTo(parser == 0 ? "/api.v4/optimization_problem.php" : "/api/geocoder.php"));
             AssertNoCredentials(request);
-        }
-
-        private static bool ExpectedAsyncSuccess(int status)
-        {
-            return status == 200 || status == 303 || AcceptsAllSuccessfulStatuses && status >= 200 && status < 300;
         }
 
         private static void AssertResult(OrderCustomFieldCreateResponse result)
