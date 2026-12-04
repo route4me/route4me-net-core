@@ -3286,9 +3286,9 @@ namespace Route4MeSDK
                     httpContent,
                     out errorString);
 
-                if (response.Error != null) errorString = response.Error;
+                if (response?.Error != null) errorString = response.Error;
 
-                return response.Success;
+                return response?.Success ?? false;
             }
         }
 
@@ -3317,9 +3317,7 @@ namespace Route4MeSDK
                     false,
                     false).ConfigureAwait(false);
 
-                if (response.Item1.Error != null) response = new Tuple<MoveDestinationToRouteResponse, string>(response.Item1, response.Item1.Error);
-
-                return new Tuple<bool, string>(response.Item1.Success, response.Item2);
+                return Tuple.Create(response.Item1?.Success ?? false, response.Item1?.Error ?? response.Item2);
             }
         }
 
@@ -4492,7 +4490,7 @@ namespace Route4MeSDK
                 HttpMethodType.Delete,
                 out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         /// <summary>
@@ -4506,7 +4504,7 @@ namespace Route4MeSDK
                 R4MEInfrastructureSettings.Avoidance,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(result.Item1.Status, result.Item2);
+            return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
         }
 
         #endregion
@@ -5938,7 +5936,7 @@ namespace Route4MeSDK
             var result = GetJsonObjectFromAPI<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete, out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         /// <summary>
@@ -5952,7 +5950,7 @@ namespace Route4MeSDK
             var result = GetJsonObjectFromAPI<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete, out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         /// <summary>
@@ -5965,7 +5963,7 @@ namespace Route4MeSDK
             var result = await GetJsonObjectFromAPIAsync<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(result.Item1.Status, result.Item2);
+            return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
         }
 
         /// <summary>
@@ -5978,7 +5976,7 @@ namespace Route4MeSDK
             var result = await GetJsonObjectFromAPIAsync<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(result.Item1.Status, result.Item2);
+            return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
         }
 
         /// <summary>
