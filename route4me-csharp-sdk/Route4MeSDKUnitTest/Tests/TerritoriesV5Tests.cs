@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Specialized;
 using System.Globalization;
 using System.IO;
 using System.Net;
@@ -91,7 +92,7 @@ namespace Route4MeSDKUnitTest.Tests
             var response = await Read(scenario % 2 != 0, scenario < 2 ? null : new TerritoriesQuery());
             Assert.That(response.Item2, Is.Null);
             Assert.That(response.Item1.Results, Has.Length.EqualTo(3));
-            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query).Count, Is.Zero);
+            Assert.That(ReadNamedQuery().Count, Is.Zero);
             AssertRequest();
         }
 
@@ -119,7 +120,7 @@ namespace Route4MeSDKUnitTest.Tests
                 };
                 var response = await Read(scenario % 2 != 0, request);
                 Assert.That(response.Item2, Is.Null);
-                var query = HttpUtility.ParseQueryString(_handler.Uri.Query);
+                var query = ReadNamedQuery();
                 Assert.That(query.Count, Is.EqualTo(9));
                 Assert.That(query["lat"], Is.EqualTo("1.25"));
                 Assert.That(query["lng"], Is.EqualTo("-2.5"));
@@ -177,7 +178,7 @@ namespace Route4MeSDKUnitTest.Tests
             int index = scenario / 2;
             var response = await Read(scenario % 2 != 0, requests[index]);
             Assert.That(response.Item2, Is.Null);
-            var query = HttpUtility.ParseQueryString(_handler.Uri.Query);
+            var query = ReadNamedQuery();
             Assert.That(query.Count, Is.EqualTo(1));
             Assert.That(query[names[index]], Is.EqualTo(values[index]));
             AssertRequest();
@@ -272,7 +273,7 @@ namespace Route4MeSDKUnitTest.Tests
             };
             if (scenario != 0) arguments = AppendAsync(arguments);
             Assert.That(await TerritoriesExample.RunAsync(arguments), Is.Zero);
-            var query = HttpUtility.ParseQueryString(_handler.Uri.Query);
+            var query = ReadNamedQuery();
             Assert.That(query.Count, Is.EqualTo(9));
             Assert.That(query["lat"], Is.EqualTo("0"));
             Assert.That(query["lng"], Is.EqualTo("-2.5"));
@@ -386,6 +387,18 @@ namespace Route4MeSDKUnitTest.Tests
             if (asynchronous) return await manager.GetTerritoriesAsync(query);
             var response = manager.GetTerritories(query, out var error);
             return Tuple.Create(response, error);
+        }
+
+        private NameValueCollection ReadNamedQuery()
+        {
+            var query = HttpUtility.ParseQueryString(_handler.Uri.Query);
+            // GenericParameters emits a leading separator before named filters.
+            if (query.GetValues(null) != null)
+            {
+                Assert.That(query.GetValues(null), Is.EqualTo(new[] { string.Empty }));
+                query.Remove(null);
+            }
+            return query;
         }
 
         private void AssertRequest()
