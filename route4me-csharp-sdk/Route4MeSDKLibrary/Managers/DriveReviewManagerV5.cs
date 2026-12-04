@@ -229,10 +229,10 @@ namespace Route4MeSDKLibrary.Managers
                 });
             }
 
-            var result = await GetJsonObjectFromAPIAsync<DriverReviewReadResponse>(
+            var result = await SendJsonRequestAsync<DriverReviewReadResponse>(
                 driverReview,
                 R4MEInfrastructureSettingsV5.DriverReview + "/" + driverReview.RatingId,
-                method, null, false, false).ConfigureAwait(false);
+                method, null, false, false, patchMediaType: "application/json").ConfigureAwait(false);
 
             return new Tuple<DriverReviewResponse, ResultResponse>(result.Item1?.Response, result.Item2);
         }
