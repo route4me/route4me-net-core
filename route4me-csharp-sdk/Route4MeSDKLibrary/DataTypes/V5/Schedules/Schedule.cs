@@ -62,7 +62,7 @@ namespace Route4MeSDKLibrary.DataTypes.V5.Schedules
         public JArray ScheduleData { get; set; }
 
         /// <summary>
-        ///     Exact schedule text returned by GetSchedule or synchronous DeleteSchedule for a string value.
+        ///     Exact schedule text returned by GetSchedule, GetSchedulesList, or synchronous DeleteSchedule for a string value.
         ///     Null for absent, null, or array values. This read-only value is not sent in requests.
         /// </summary>
         [IgnoreDataMember]

@@ -62,12 +62,12 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>The list of schedules</returns>
         public ScheduleList GetSchedulesList(out ResultResponse resultResponse)
         {
-            var response = GetJsonObjectFromAPI<ScheduleList>(new GenericParameters(),
+            var response = GetJsonObjectFromAPI<ScheduleReadResponse>(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.Schedules,
                 HttpMethodType.Get, false, true,
                 out resultResponse);
 
-            return response;
+            return response?.Response;
         }
 
         /// <summary>
@@ -76,14 +76,14 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>The list of schedules</returns>
         public async Task<Tuple<ScheduleList, ResultResponse>> GetSchedulesListAsync()
         {
-            var result = await GetJsonObjectFromAPIAsync<ScheduleList>(new GenericParameters(),
+            var result = await GetJsonObjectFromAPIAsync<ScheduleReadResponse>(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.Schedules,
                 HttpMethodType.Get,
                 null,
                 true,
                 false).ConfigureAwait(false);
 
-            return new Tuple<ScheduleList, ResultResponse>(result.Item1, result.Item2);
+            return new Tuple<ScheduleList, ResultResponse>(result.Item1?.Response, result.Item2);
         }
 
         /// <summary>
