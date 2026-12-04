@@ -17,15 +17,19 @@ namespace Route4MeSDKLibrary.DataTypes.V5.AvoidanceZones
     [DataContract]
     public sealed class AvoidanceZoneItem
     {
+        /// <summary>Territory identifier as supplied by the service.</summary>
         [DataMember(Name = "territory_id", EmitDefaultValue = false)]
         public string TerritoryId { get; set; }
 
+        /// <summary>Territory display name.</summary>
         [DataMember(Name = "territory_name", EmitDefaultValue = false)]
         public string TerritoryName { get; set; }
 
+        /// <summary>Territory color text as supplied by the service.</summary>
         [DataMember(Name = "territory_color", EmitDefaultValue = false)]
         public string TerritoryColor { get; set; }
 
+        /// <summary>Integer member identifier; null retains an omitted or null value, distinct from zero.</summary>
         [DataMember(Name = "member_id", EmitDefaultValue = false)]
         public long? MemberId { get; set; }
 

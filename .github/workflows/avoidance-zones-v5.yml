@@ -32,7 +32,7 @@ jobs:
 
           [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/avoidance-zones-v5.trx'
           $tests = @($result.TestRun.Results.UnitTestResult)
-          $groups = @{ EmptyQuery = 2; Culture = 3; Zero = 3; Content = 3; Envelope = 8; Invalid = 6; HttpError = 3; Example = 3; Unavailable = 5 }
+          $groups = @{ EmptyQuery = 2; Culture = 3; Zero = 3; Nonfinite = 9; FiniteBoundary = 9; Content = 3; Envelope = 8; Invalid = 6; HttpError = 3; Example = 3; Unavailable = 5 }
           $expected = @(
             foreach ($group in $groups.GetEnumerator()) {
               foreach ($scenario in 0..($group.Value - 1)) {
@@ -48,7 +48,7 @@ jobs:
             'MissingKeyMakesNoRequest'
             'HelpMakesNoRequest'
           )
-          if ($tests.Count -ne 91 -or $expected.Count -ne 91) { throw 'Expected all 91 avoidance-zone cases.' }
+          if ($tests.Count -ne 127 -or $expected.Count -ne 127) { throw 'Expected all 127 avoidance-zone cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

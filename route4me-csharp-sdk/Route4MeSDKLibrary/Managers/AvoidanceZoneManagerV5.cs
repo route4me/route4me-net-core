@@ -25,18 +25,35 @@ namespace Route4MeSDKLibrary.Managers
         /// <summary>Gets avoidance zones, optionally filtered by area.</summary>
         /// <param name="parameters">Optional filters. Null omits all query filters.</param>
         /// <param name="resultResponse">The existing SDK transport or parsing error, if any.</param>
+        /// <exception cref="ArgumentOutOfRangeException">A supplied filter is NaN or infinity; ParamName identifies its property.</exception>
         public AvoidanceZonesResponse GetAvoidanceZones(AvoidanceZonesQuery parameters, out ResultResponse resultResponse)
         {
+            ValidateFilters(parameters);
             return GetJsonObjectFromAPI<AvoidanceZonesResponse>((parameters ?? new AvoidanceZonesQuery()).ToQueryParameters(),
                 R4MEInfrastructureSettingsV5.AvoidanceZones, HttpMethodType.Get, out resultResponse);
         }
 
         /// <summary>Gets avoidance zones asynchronously, optionally filtered by area.</summary>
         /// <param name="parameters">Optional filters. Null omits all query filters.</param>
+        /// <exception cref="ArgumentOutOfRangeException">A supplied filter is NaN or infinity; ParamName identifies its property.</exception>
         public Task<Tuple<AvoidanceZonesResponse, ResultResponse>> GetAvoidanceZonesAsync(AvoidanceZonesQuery parameters)
         {
+            ValidateFilters(parameters);
             return GetJsonObjectFromAPIAsync<AvoidanceZonesResponse>((parameters ?? new AvoidanceZonesQuery()).ToQueryParameters(),
                 R4MEInfrastructureSettingsV5.AvoidanceZones, HttpMethodType.Get);
+        }
+
+        private static void ValidateFilters(AvoidanceZonesQuery parameters)
+        {
+            ValidateFinite(parameters?.PositionLatitude, nameof(AvoidanceZonesQuery.PositionLatitude));
+            ValidateFinite(parameters?.PositionLongitude, nameof(AvoidanceZonesQuery.PositionLongitude));
+            ValidateFinite(parameters?.Distance, nameof(AvoidanceZonesQuery.Distance));
+        }
+
+        private static void ValidateFinite(double? value, string propertyName)
+        {
+            if (value.HasValue && (double.IsNaN(value.Value) || double.IsInfinity(value.Value)))
+                throw new ArgumentOutOfRangeException(propertyName, "The filter must be a finite number.");
         }
     }
 }
