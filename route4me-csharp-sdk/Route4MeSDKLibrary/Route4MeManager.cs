@@ -3641,9 +3641,15 @@ namespace Route4MeSDK
             errorString = "";
             var contacts = new List<AddressBookContact>();
             var properties = typeof(AddressBookContact).GetProperties();
-            var fieldProperties = response.Fields.Select(fieldName => properties.FirstOrDefault(property =>
-                property.Name == fieldName || property.GetCustomAttributes(typeof(DataMemberAttribute), false)
-                    .Cast<DataMemberAttribute>().Any(attribute => attribute.Name == fieldName))).ToArray();
+            var seenFields = new HashSet<string>(StringComparer.Ordinal);
+            var fieldProperties = response.Fields.Select(fieldName =>
+            {
+                // Keep the first exact column name while retaining every original wire position.
+                if (!seenFields.Add(fieldName)) return null;
+                return properties.FirstOrDefault(property => property.Name == fieldName ||
+                    property.GetCustomAttributes(typeof(DataMemberAttribute), false)
+                        .Cast<DataMemberAttribute>().Any(attribute => attribute.Name == fieldName));
+            }).ToArray();
 
             if (fieldProperties.Any(property => property == null))
                 errorString = "Some of the properties have the wrong name";
