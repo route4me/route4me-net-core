@@ -18,7 +18,7 @@ Cold cases preconstruct one input without serializing or URL-encoding during set
 
 ## Functional verification only
 
-The hosted workflow builds this project and runs `--verify`. That mode checks 804 complete serialized strings and 24 batch results against explicit expected order/values and an independent fixture encoder with a literal golden query. It invokes no BenchmarkDotNet runner, clock, allocation counter or profiler. It does not validate benchmark execution, timing stability or performance. No credentials or HTTP calls are used.
+The hosted workflow builds this project and runs `--verify` on Windows and Ubuntu. That mode checks 804 complete serialized strings and 24 batch results against explicit expected order/values and an independent fixture encoder with a literal golden query. It invokes no BenchmarkDotNet runner, clock, allocation counter or profiler. It does not validate benchmark execution, timing stability or performance. No credentials or HTTP calls are used.
 
 ## Later authorized measurements
 
