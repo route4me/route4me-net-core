@@ -6,7 +6,7 @@ using Route4MeSDK.DataTypes.V5;
 
 namespace Route4MeSDKLibrary.Managers
 {
-    // The scheduled-routes/is-copy endpoint can return a bare boolean or the legacy status object.
+    // Read the documented boolean and preserve support for the legacy status object.
     [JsonConverter(typeof(ScheduleCopyResponse.Converter))]
     internal sealed class ScheduleCopyResponse
     {
