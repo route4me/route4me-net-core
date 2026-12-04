@@ -6656,8 +6656,8 @@ namespace Route4MeSDK
                                         .ConfigureAwait(false);
                                 }
 
-                                // Check if successful
-                                if (response.IsSuccessStatusCode && response.StatusCode == HttpStatusCode.OK ||
+                                // Preserve the legacy 303 response contract alongside successful HTTP statuses.
+                                if (response.IsSuccessStatusCode ||
                                     response.StatusCode == HttpStatusCode.RedirectMethod)
                                 {
                                     var streamTask = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
