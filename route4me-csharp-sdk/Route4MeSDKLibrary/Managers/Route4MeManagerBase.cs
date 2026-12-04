@@ -140,13 +140,29 @@ namespace Route4MeSDKLibrary.Managers
             return new Tuple<T, ResultResponse>(result.Item1, result.Item2);
         }
 
-        protected async Task<Tuple<T, ResultResponse, string>> GetJsonObjectFromAPIAsync<T>(
+        protected Task<Tuple<T, ResultResponse, string>> GetJsonObjectFromAPIAsync<T>(
             GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
             HttpContent httpContent,
             bool parseWithNewtonJson,
             bool isString,
+            string[] mandatoryFields = null,
+            bool serializeBodyWithNewtonJson = false)
+            where T : class
+        {
+            return SendJsonRequestAsync<T>(optimizationParameters, url, httpMethod, httpContent, parseWithNewtonJson,
+                isString, "application/json-patch+json", mandatoryFields, serializeBodyWithNewtonJson);
+        }
+
+        internal async Task<Tuple<T, ResultResponse, string>> SendJsonRequestAsync<T>(
+            GenericParameters optimizationParameters,
+            string url,
+            HttpMethodType httpMethod,
+            HttpContent httpContent,
+            bool parseWithNewtonJson,
+            bool isString,
+            string patchMediaType,
             string[] mandatoryFields = null,
             bool serializeBodyWithNewtonJson = false)
             where T : class
@@ -221,7 +237,7 @@ namespace Route4MeSDKLibrary.Managers
                                         }
                                         else if (isPatch)
                                         {
-                                            content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
+                                            content.Headers.ContentType = new MediaTypeHeaderValue(patchMediaType);
                                             return await httpClientHolder.HttpClient.PatchAsync(uri.PathAndQuery, content).ConfigureAwait(false);
                                         }
                                         else if (isDelete)
