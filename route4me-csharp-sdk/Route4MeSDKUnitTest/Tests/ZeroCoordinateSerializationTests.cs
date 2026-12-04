@@ -357,6 +357,60 @@ namespace Route4MeSDKUnitTest.Tests
             });
         }
 
+        [Test]
+        public async Task RouteUpdateRetainsNestedAddressMetadata([Values] bool useAsync, [Values] bool includeOrigin)
+        {
+            await WithCapturedRequest(async handler =>
+            {
+                object metadata = "offline-value";
+                const int levels = 72;
+                for (var i = 0; i < levels; i++) metadata = new[] { metadata };
+                var point = new Address();
+                if (includeOrigin) point.Latitude = 0;
+                var request = new RouteParametersQuery
+                {
+                    RouteId = "offline-route",
+                    Addresses = new Address[] { point, new AddressWithMetadata { Metadata = metadata } }
+                };
+
+                var manager = new Route4MeManager("unused-offline-key");
+                string error;
+                DataObjectRoute response;
+                if (useAsync)
+                {
+                    var result = await manager.UpdateRouteAsync(request);
+                    response = result.Item1;
+                    error = result.Item2;
+                }
+                else response = manager.UpdateRoute(request, out error);
+                Assert.That(error, Is.Empty);
+                Assert.That(response, Is.Not.Null);
+                Assert.That(handler.RequestCount, Is.EqualTo(1));
+
+                using (var reader = new JsonTextReader(new StringReader(handler.Body)) { MaxDepth = levels + 10 })
+                {
+                    var addresses = (JArray)JObject.Load(reader)["addresses"];
+                    if (includeOrigin) AssertCoordinates((JObject)addresses[0], 0, 0);
+                    else AssertOmitted((JObject)addresses[0]);
+                    var nested = addresses[1]["metadata"];
+                    for (var i = 0; i < levels; i++)
+                    {
+                        Assert.That(nested, Is.TypeOf<JArray>());
+                        Assert.That(((JArray)nested).Count, Is.EqualTo(1));
+                        nested = nested[0];
+                    }
+                    Assert.That((string)nested, Is.EqualTo("offline-value"));
+                }
+            });
+        }
+
+        [DataContract]
+        private sealed class AddressWithMetadata : Address
+        {
+            [DataMember(Name = "metadata")]
+            public object Metadata { get; set; }
+        }
+
         private static async Task WithCapturedRequest(Func<CaptureHandler, Task> action)
         {
             var holderType = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager");
