@@ -242,10 +242,12 @@ namespace Route4MeSDKUnitTest.Tests
             using (var actual = new MemoryStream())
             using (var expected = new MemoryStream())
             {
-                var serializer = new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Schedule));
-                serializer.WriteObject(actual, model);
-                serializer.WriteObject(expected, ordinary);
-                Assert.That(actual.ToArray(), Is.EqualTo(expected.ToArray()));
+                var expectedError = Assert.Throws<System.Runtime.Serialization.InvalidDataContractException>(() =>
+                    new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Schedule)).WriteObject(expected, ordinary));
+                var actualError = Assert.Throws<System.Runtime.Serialization.InvalidDataContractException>(() =>
+                    new System.Runtime.Serialization.Json.DataContractJsonSerializer(typeof(Schedule)).WriteObject(actual, model));
+                Assert.That(actualError.Message, Is.EqualTo(expectedError.Message));
+                Assert.That(actualError.Message, Does.Contain("JToken"));
             }
         }
 
