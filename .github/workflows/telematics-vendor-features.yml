@@ -40,8 +40,10 @@ jobs:
             foreach ($status in @(400, 503)) {
               foreach ($mode in @('False', 'True')) { "HttpFailuresDoNotReturnSuccessShapedData($status,$mode)" }
             }
+            'FeatureMetadataMatchesExistingRichVendor'
+            foreach ($scenario in 0..5) { "ExistingExamplePrintsSuppliedFeatureData($scenario)" }
           )
-          if ($tests.Count -ne 30 -or $expected.Count -ne 30) { throw 'Expected all 30 vendor feature cases.' }
+          if ($tests.Count -ne 37 -or $expected.Count -ne 37) { throw 'Expected all 37 vendor feature cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."
