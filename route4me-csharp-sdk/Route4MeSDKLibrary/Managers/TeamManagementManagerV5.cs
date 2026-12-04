@@ -1,12 +1,15 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
+using Route4MeSDK.QueryTypes;
 using Route4MeSDK.QueryTypes.V5;
 
 using Route4MeSDKLibrary.DataTypes.V5;
@@ -23,6 +26,68 @@ namespace Route4MeSDKLibrary.Managers
 
         public TeamManagementManagerV5(string apiKey, ILogger logger) : base(apiKey, logger)
         {
+        }
+
+        /// <summary>Uploads one file to the account's team file storage.</summary>
+        /// <param name="fileName">The file name to send, without a directory.</param>
+        /// <param name="contents">The bytes to upload. An empty array sends an empty file.</param>
+        /// <param name="resultResponse">Error details when the request fails.</param>
+        /// <param name="tags">Optional text for the tags form field. Null omits the field.</param>
+        /// <returns>The unmodified response text on success, or null on failure.</returns>
+        public string UploadTeamFile(string fileName, byte[] contents, out ResultResponse resultResponse, string tags = null)
+        {
+            resultResponse = ValidateTeamFile(fileName, contents);
+            if (resultResponse != null) return null;
+
+            using (var form = CreateTeamFileForm(fileName, contents, tags))
+            {
+                return GetJsonObjectFromAPI<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.TeamFiles,
+                    HttpMethodType.Post, form, isString: true, parseWithNewtonJson: false, out resultResponse);
+            }
+        }
+
+        /// <summary>Asynchronously uploads one file to the account's team file storage.</summary>
+        /// <param name="fileName">The file name to send, without a directory.</param>
+        /// <param name="contents">The bytes to upload. An empty array sends an empty file.</param>
+        /// <param name="tags">Optional text for the tags form field. Null omits the field.</param>
+        /// <returns>The unmodified response text on success and any request error.</returns>
+        public async Task<Tuple<string, ResultResponse>> UploadTeamFileAsync(string fileName, byte[] contents, string tags = null)
+        {
+            var error = ValidateTeamFile(fileName, contents);
+            if (error != null) return Tuple.Create<string, ResultResponse>(null, error);
+
+            using (var form = CreateTeamFileForm(fileName, contents, tags))
+            {
+                var result = await GetJsonObjectFromAPIAsync<string>(new GenericParameters(), R4MEInfrastructureSettingsV5.TeamFiles,
+                    HttpMethodType.Post, form, parseWithNewtonJson: false, isString: true).ConfigureAwait(false);
+                return Tuple.Create(result.Item1, result.Item2);
+            }
+        }
+
+        private static ResultResponse ValidateTeamFile(string fileName, byte[] contents)
+        {
+            if (contents != null && !string.IsNullOrWhiteSpace(fileName) &&
+                fileName != "." && fileName != ".." && fileName.IndexOfAny(new[] { '/', '\\', '"' }) < 0 && !fileName.Any(char.IsControl))
+                return null;
+
+            return new ResultResponse
+            {
+                Status = false,
+                Messages = new Dictionary<string, string[]>
+                {
+                    { "Error", new[] { "Supply file contents and a file name without a directory, quotes, or control characters." } }
+                }
+            };
+        }
+
+        private static MultipartFormDataContent CreateTeamFileForm(string fileName, byte[] contents, string tags)
+        {
+            var form = new MultipartFormDataContent();
+            var file = new ByteArrayContent(contents);
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            form.Add(file, "upload_file", fileName);
+            if (tags != null) form.Add(new StringContent(tags), "tags");
+            return form;
         }
 
         /// <summary>

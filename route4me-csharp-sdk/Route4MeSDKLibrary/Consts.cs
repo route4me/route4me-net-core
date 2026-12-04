@@ -142,6 +142,7 @@ namespace Route4MeSDK
         public const string RouteCustomDataKeys = MainHost + "/routes/custom-data/keys";
 
         public const string TeamUsers = MainHost + "/team/users";
+        public const string TeamFiles = MainHost + "/team/files";
 
         public const string TeamUsersBulkCreate = MainHost + "/team/bulk-insert";
 
