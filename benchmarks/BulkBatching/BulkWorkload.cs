@@ -40,8 +40,8 @@ namespace Route4Me.BulkBatchingBenchmarks
                     var total = _remover.RemoveAddressBookContacts(input, out var error);
                     if (verify)
                     {
-                        operation.Verify(total, error);
                         _transport.VerifyNoUnexpectedRequests();
+                        operation.Verify(total, error);
                         BatchInputs.Require(_remover.TotalRemovedContacts == total, "Latest-operation progress changed.");
                         BatchInputs.Require(input.SequenceEqual(_ids), "The public method changed the caller's input.");
                         if (oneShot != null) BatchInputs.Require(oneShot.Enumerations == 1, "Input adaptation did not enumerate once.");
@@ -70,8 +70,8 @@ namespace Route4Me.BulkBatchingBenchmarks
                     });
                     if (verify)
                     {
-                        operation.Verify(total, "");
                         _transport.VerifyNoUnexpectedRequests();
+                        operation.Verify(total, "");
                     }
                     return total;
                 }

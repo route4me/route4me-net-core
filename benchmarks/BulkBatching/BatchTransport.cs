@@ -122,12 +122,13 @@ namespace Route4Me.BulkBatchingBenchmarks
             _operations.TryRemove(domain, out _);
         }
 
-        internal void VerifyNoUnexpectedRequests() => BatchInputs.Require(_unexpected.IsEmpty, "Unexpected request in the in-memory batching workload.");
+        internal void VerifyNoUnexpectedRequests() => BatchInputs.Require(_unexpected.IsEmpty,
+            "Unexpected request in the in-memory batching workload: " + string.Join(", ", _unexpected));
 
         private async Task<HttpResponseMessage> Send(HttpRequestMessage request)
         {
             if (request.Method != HttpMethod.Delete || request.RequestUri.GetLeftPart(UriPartial.Path) != R4MEInfrastructureSettingsV5.ContactsDeleteMultiple ||
-                request.RequestUri.Query.Length != 0 || request.Content == null)
+                (request.RequestUri.Query != "" && request.RequestUri.Query != "?") || request.Content == null)
             {
                 _unexpected.Enqueue("method/path/query/content");
                 throw new InvalidOperationException("Unexpected batch request.");
