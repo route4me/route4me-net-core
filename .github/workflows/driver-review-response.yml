@@ -49,7 +49,8 @@ jobs:
             $expected += "BareNullFieldsUseOriginalDecoder($operation)"
           }
           $expected += 'LeavesListResponseContractUnchanged(False)', 'LeavesListResponseContractUnchanged(True)'
-          if ($expected.Count -ne 130 -or $tests.Count -ne 130) { throw 'Expected all 130 driver review response cases.' }
+          $expected += 'OtherAsyncPatchCallersKeepTheirExistingMediaType(False)', 'OtherAsyncPatchCallersKeepTheirExistingMediaType(True)'
+          if ($expected.Count -ne 132 -or $tests.Count -ne 132) { throw 'Expected all 132 driver review cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

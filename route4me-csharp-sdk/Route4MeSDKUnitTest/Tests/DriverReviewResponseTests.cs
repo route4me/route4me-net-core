@@ -120,7 +120,7 @@ namespace Route4MeSDKUnitTest.Tests
             var baseline = ReadBaseline("{\"data\":" + Bare + "}", operation == 0);
             Assert.That(result.Item1.Data.ParametersCollection == null, Is.EqualTo(baseline.Data.ParametersCollection == null));
             Assert.That(result.Item1.Data.ConvertBooleansToInteger, Is.EqualTo(baseline.Data.ConvertBooleansToInteger));
-            AssertRequest(operation, useAsync);
+            AssertRequest(operation);
         }
 
         [TestCaseSource(nameof(FailureCases))]
@@ -268,7 +268,7 @@ namespace Route4MeSDKUnitTest.Tests
             return Tuple.Create(response, error);
         }
 
-        private void AssertRequest(int operation, bool useAsync)
+        private void AssertRequest(int operation)
         {
             Assert.That(_handler.Count, Is.EqualTo(1));
             Assert.That(_handler.Uri.AbsolutePath, Is.EqualTo("/modules/api/v5.0/driver-reviews" + (operation == 1 ? "" : "/" + ReviewId)));
@@ -278,8 +278,7 @@ namespace Route4MeSDKUnitTest.Tests
             if (operation == 0) Assert.That(_handler.Body, Is.Null);
             else
             {
-                // This patch deliberately preserves the existing async PATCH content type.
-                Assert.That(_handler.MediaType, Is.EqualTo(operation == 2 && useAsync ? "application/json-patch+json" : "application/json"));
+                Assert.That(_handler.MediaType, Is.EqualTo("application/json"));
                 var body = JObject.Parse(_handler.Body);
                 Assert.That(body.Count, Is.EqualTo(5));
                 Assert.That((string)body["rating_id"], Is.EqualTo(operation == 1 ? null : ReviewId));
@@ -287,6 +286,33 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That((string)body["review"], Is.EqualTo("Caller review"));
                 Assert.That((double)body["rating"], Is.Zero);
                 Assert.That(body["added_at"].Type, Is.EqualTo(JTokenType.Null));
+            }
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task OtherAsyncPatchCallersKeepTheirExistingMediaType(bool suppliedContent)
+        {
+            _handler.Json = "{}";
+            using (var body = suppliedContent ? new StringContent("{}") : null)
+            {
+                var probe = new ExistingPatchCaller();
+                await probe.Patch(body);
+            }
+            Assert.That(_handler.Count, Is.EqualTo(1));
+            Assert.That(_handler.MediaType, Is.EqualTo("application/json-patch+json"));
+            Assert.That(_handler.Method.Method, Is.EqualTo("PATCH"));
+        }
+
+        private sealed class ExistingPatchCaller : Route4MeManagerBase
+        {
+            public ExistingPatchCaller() : base("unused") { }
+
+            public Task Patch(HttpContent content)
+            {
+                return GetJsonObjectFromAPIAsync<DriverReviewResponse>(
+                    new Route4MeSDK.QueryTypes.GenericParameters(), R4MEInfrastructureSettingsV5.OptimizationProfiles,
+                    HttpMethodType.Patch, content, false, false);
             }
         }
 
