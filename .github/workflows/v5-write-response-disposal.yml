@@ -39,3 +39,21 @@ jobs:
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name }).Count -ne 1) { throw "Expected $name exactly once." }
           }
+
+  write-response-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline write response quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
