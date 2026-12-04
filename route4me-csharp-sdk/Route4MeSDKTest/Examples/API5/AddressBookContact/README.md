@@ -7,30 +7,30 @@ Call these methods from your own entry point, or deliberately replace the existi
 ```csharp
 var page = Route4MeSDK.Examples.AddressBookReadExamples.ReadPage(
     page: 1, perPage: 10, display: "all", query: null, out var error);
-if (error != null || page == null)
+if (error != null || page?.Results == null)
     System.Console.WriteLine("Address page unavailable.");
 else
-    System.Console.WriteLine($"Records in this page: {page.Results?.Length ?? 0}");
+    System.Console.WriteLine($"Records in this page: {page.Results.Length}");
 ```
 
 ```csharp
 var clusters = Route4MeSDK.Examples.AddressBookReadExamples.ReadClusters(
     display: "unrouted", query: null, out var error);
-if (error != null || clusters == null)
+if (error != null || clusters?.Clusters == null)
     System.Console.WriteLine("Address clusters unavailable.");
 else
-    System.Console.WriteLine($"Cluster entries: {clusters.Clusters?.Length ?? 0}");
+    System.Console.WriteLine($"Cluster entries: {clusters.Clusters.Length}");
 ```
 
 ```csharp
 var fields = Route4MeSDK.Examples.AddressBookReadExamples.ReadCustomFields(out var error);
-if (error != null || fields == null)
+if (error != null || fields?.CustomFields == null)
     System.Console.WriteLine("Custom fields unavailable.");
 else
-    System.Console.WriteLine($"Custom fields: {fields.CustomFields?.Length ?? 0}");
+    System.Console.WriteLine($"Custom fields: {fields.CustomFields.Length}");
 ```
 
-In an async entry point, use `await ReadPageAsync(1, 10, "all", null)`, `await ReadClustersAsync("unrouted", null)`, or `await ReadCustomFieldsAsync()` on the same class. Their tuples contain the typed response in `Item1` and the SDK error in `Item2`; check both just as in the synchronous examples. These examples pass search text unchanged and accept the exact display values `all`, `routed`, and `unrouted`. Page and page size must be positive. They retrieve one page, not the entire address book. The server's `Total` is distinct from the number of returned entries.
+In an async entry point, use `await ReadPageAsync(1, 10, "all", null)`, `await ReadClustersAsync("unrouted", null)`, or `await ReadCustomFieldsAsync()` on the same class. Their tuples contain the typed response in `Item1` and the SDK error in `Item2`; check both and the expected collection just as in the synchronous examples. A missing collection is unavailable; an empty array has a count of zero. These examples pass search text unchanged and accept the exact display values `all`, `routed`, and `unrouted`. Page and page size must be positive. They retrieve one page, not the entire address book. The server's `Total` is distinct from the number of returned entries.
 
 The returned objects may contain contact information, coordinates, or custom-field values. The snippets intentionally print counts only and do not log raw responses, search strings, or SDK error messages.
 
