@@ -22,6 +22,7 @@ using Route4MeSDK.QueryTypes;
 using Route4MeSDKLibrary;
 using Route4MeSDKLibrary.DataTypes.V5.Schedules;
 using Route4MeSDKLibrary.Managers;
+using Route4MeSDKLibrary.QueryTypes.V5.Schedules;
 
 namespace Route4MeSDKUnitTest.Tests
 {
@@ -188,7 +189,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         [TestCase(false)]
         [TestCase(true)]
-        public void OtherEndpointKeepsOriginalReader(bool asyncMode)
+        public void PaginatedEndpointKeepsOriginalReader(bool asyncMode)
         {
             _handler.Json = "{\"data\":[{\"schedule\":\"{}\"}]}";
             var manager = new SchedulesManagerV5("unused");
@@ -196,11 +197,11 @@ namespace Route4MeSDKUnitTest.Tests
             ScheduleList response;
             if (asyncMode)
             {
-                var result = manager.GetSchedulesListAsync().GetAwaiter().GetResult();
+                var result = manager.GetScheduleListWithPaginationAsync(new SchedulesParametersPaginated()).GetAwaiter().GetResult();
                 response = result.Item1;
                 error = result.Item2;
             }
-            else response = manager.GetSchedulesList(out error);
+            else response = manager.GetScheduleListWithPagination(new SchedulesParametersPaginated(), out error);
             Assert.That(response, Is.Null);
             Assert.That(error.Status, Is.False);
         }

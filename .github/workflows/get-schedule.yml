@@ -44,7 +44,7 @@ jobs:
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/get-schedule.trx
           $tests = @($result.TestRun.Results.UnitTestResult)
           $expected = @('ReadOnlyTextDoesNotChangeOutboundMetadata', 'ExampleHelpNeedsNoKey', 'ExampleMissingKeySendsNoRequest')
-          foreach ($method in @('DocumentedStringIsPreserved', 'EmptyStringIsPreserved', 'DateLookingStringIsPreserved', 'LegacyArrayMatchesOriginalReader', 'OtherEndpointKeepsOriginalReader', 'InnerTextIsNotReinterpreted', 'ExampleDoesNotPrintHttpErrors', 'MixedRepresentationsRemainIndependent')) { $expected += "${method}(False)", "${method}(True)" }
+          foreach ($method in @('DocumentedStringIsPreserved', 'EmptyStringIsPreserved', 'DateLookingStringIsPreserved', 'LegacyArrayMatchesOriginalReader', 'PaginatedEndpointKeepsOriginalReader', 'InnerTextIsNotReinterpreted', 'ExampleDoesNotPrintHttpErrors', 'MixedRepresentationsRemainIndependent')) { $expected += "${method}(False)", "${method}(True)" }
           foreach ($scenario in 0..15) { $expected += "AbsentDataMatchesOriginalReader($scenario)", "RejectedBodyPreservesError($scenario)" }
           foreach ($scenario in 0..3) { $expected += "HttpFailuresRetainErrors($scenario)", "SdkSerializersPreserveRequestWireOutput($scenario)" }
           foreach ($scenario in 0..7) { $expected += "RepeatedScheduleFieldsKeepLastValue($scenario)", "EmptyAndBooleanBodiesMatchOriginalReader($scenario)" }
