@@ -1,0 +1,61 @@
+name: Offline legacy async body read regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/legacy-async-body-read.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/LegacyAsyncBodyReadTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-async-body-read:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run public in-memory async body read tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.LegacyAsyncBodyReadTests' --logger 'trx;LogFileName=legacy-async-body-read.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/legacy-async-body-read.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            foreach ($endpoint in 0..1) {
+              foreach ($encoding in 0..3) { "AsyncOnly_${endpoint}_${encoding}" }
+              foreach ($scenario in 0..6) { "ParserParity_${endpoint}_${scenario}" }
+              foreach ($failure in 1..2) { "ReadFailure_${endpoint}_${failure}" }
+              "HttpFailure_${endpoint}"
+            }
+            foreach ($encoding in 0..3) { "SyncControl_${encoding}" }
+          )
+          if ($tests.Count -ne 32 -or $expected.Count -ne 32) { throw 'Expected all 32 async body read tests.' }
+          foreach ($case in $expected) {
+            $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+            if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+          }
+
+  reader-quality:
+    # The regular quality workflow only runs for master; keep stacked PRs checked here too.
+    name: Offline reader quality
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
