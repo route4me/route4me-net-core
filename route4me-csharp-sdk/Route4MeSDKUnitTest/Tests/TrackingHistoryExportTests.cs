@@ -363,6 +363,38 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(File.Exists(_file), Is.False);
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task PublicAsyncExportAcceptsAsyncOnlyResponseStreams(int scenario)
+        {
+            _handler.Body = scenario == 0 ? new byte[] { 0xff, 0, 0x80, 0xe9, 1 } : Array.Empty<byte>();
+            _handler.UseAsyncOnlyStream = true;
+            var response = await new TrackingHistoryManagerV5("unused").ExportTrackingHistoryAsync(null);
+            Assert.That(response.Item2, Is.Null);
+            Assert.That(response.Item1, Is.EqualTo(_handler.Body));
+            Assert.That(_handler.AsyncSource.AsyncReads, Is.GreaterThan(0));
+            Assert.That(_handler.AsyncSource.SyncReads, Is.Zero);
+            AssertRequest();
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        public async Task AsyncFileReaderNeverUsesSynchronousReads(int scenario)
+        {
+            var bytes = scenario == 0 ? new byte[] { 0xff, 0, 0x80, 0xe9, 1 } : Array.Empty<byte>();
+            using (var stream = new AsyncOnlyStream(bytes))
+            {
+                var reader = typeof(TrackingHistoryManagerV5).Assembly.GetType("Route4MeSDKLibrary.Managers.TrackingHistoryFileResponse");
+                var operation = (Task)reader.GetMethod("ReadAsync", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { stream });
+                await operation;
+                var result = operation.GetType().GetProperty("Result").GetValue(operation);
+                var content = (byte[])reader.GetProperty("Content", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(result);
+                Assert.That(content, Is.EqualTo(bytes));
+                Assert.That(stream.AsyncReads, Is.GreaterThan(0));
+                Assert.That(stream.SyncReads, Is.Zero);
+            }
+        }
+
         private string[] Arguments(bool asynchronous, string format = "csv")
         {
             var args = new[] { "tracking-history-export", "9007199254740993", format, "0", "4102444800", _file };
@@ -408,6 +440,8 @@ namespace Route4MeSDKUnitTest.Tests
             public byte[] Body { get; set; } = Encoding.UTF8.GetBytes("dummy,file\r\n");
             public string MediaType { get; set; } = "text/csv";
             public bool FailRead { get; set; }
+            public bool UseAsyncOnlyStream { get; set; }
+            public AsyncOnlyStream AsyncSource { get; private set; }
             public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
             public int RequestCount { get; private set; }
             public HttpMethod Method { get; private set; }
@@ -423,8 +457,49 @@ namespace Route4MeSDKUnitTest.Tests
                 Authorization = request.Headers.Authorization?.ToString();
                 HasBody = request.Content != null;
                 HttpContent content = FailRead ? new FaultingContent() : new ByteArrayContent(Body);
+                if (UseAsyncOnlyStream)
+                {
+                    AsyncSource = new AsyncOnlyStream(Body);
+                    content.Dispose();
+                    content = new StreamContent(AsyncSource);
+                }
                 content.Headers.ContentType = new MediaTypeHeaderValue(MediaType);
                 return Task.FromResult(new HttpResponseMessage(Status) { Content = content });
+            }
+        }
+
+        private sealed class AsyncOnlyStream : Stream
+        {
+            private readonly byte[] _bytes;
+            private int _position;
+
+            public AsyncOnlyStream(byte[] bytes) { _bytes = bytes; }
+            public int AsyncReads { get; private set; }
+            public int SyncReads { get; private set; }
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { throw new NotSupportedException(); }
+            public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+            public override void SetLength(long value) { throw new NotSupportedException(); }
+            public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                SyncReads++;
+                throw new NotSupportedException("Synchronous reads are forbidden.");
+            }
+
+            public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                await Task.Yield();
+                cancellationToken.ThrowIfCancellationRequested();
+                AsyncReads++;
+                int read = Math.Min(Math.Min(count, 2), _bytes.Length - _position);
+                Array.Copy(_bytes, _position, buffer, offset, read);
+                _position += read;
+                return read;
             }
         }
 
