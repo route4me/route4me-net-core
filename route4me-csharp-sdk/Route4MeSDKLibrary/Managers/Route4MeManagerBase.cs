@@ -184,6 +184,10 @@ namespace Route4MeSDKLibrary.Managers
                                 {
                                     result = response.ReadString() as T;
                                 }
+                                else if (typeof(T) == typeof(TrackingHistoryFileResponse))
+                                {
+                                    result = (T)(object)await TrackingHistoryFileResponse.ReadAsync(response).ConfigureAwait(false);
+                                }
                                 else
                                 {
                                     result = parseWithNewtonJson

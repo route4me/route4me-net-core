@@ -295,6 +295,7 @@ namespace Route4MeSDK
         #endregion
 
         public const string AddressBarcodes = MainHost + "/address-barcodes";
+        public const string TrackingHistoryExport = MainHost + "/tracking-history/export";
 
         #region Orders
 

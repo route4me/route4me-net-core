@@ -12,6 +12,8 @@ on:
 
 jobs:
   release:
+    # Offline regression branches do not call external providers or release packages.
+    if: ${{ !startsWith(github.head_ref, 'fix/offline-') }}
     name: release
     runs-on: ubuntu-latest
     steps:
