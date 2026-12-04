@@ -267,7 +267,7 @@ namespace Route4MeSDKUnitTest.Tests
                     Assert.That(((DataObjectRoute[])result).Single().RouteId, Is.EqualTo("fixture-route"));
                     break;
                 case 5:
-                    Assert.That(((Route4MeSDK.DataTypes.V5.DataObjectRoute[])result).Single().RouteId, Is.EqualTo("fixture-route"));
+                    Assert.That(((Route4MeSDK.DataTypes.V5.DataObjectRoute[])result).Single().RouteID, Is.EqualTo("fixture-route"));
                     break;
                 default:
                     Assert.That(((Route4MeSDK.DataTypes.V5.StatusResponse)result).Status, Is.EqualTo(scenario == 6));
