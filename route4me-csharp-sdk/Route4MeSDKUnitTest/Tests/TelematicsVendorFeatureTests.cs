@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +17,7 @@ using NUnit.Framework;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes;
+using Route4MeSDK.Examples;
 using Route4MeSDK.QueryTypes;
 
 using Route4MeSDKLibrary;
@@ -118,8 +120,8 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase("{\"vendors\":null}", true, TestName = "Envelope_1_true")]
         [TestCase("{\"vendors\":[]}", false, TestName = "Envelope_2_false")]
         [TestCase("{\"vendors\":[]}", true, TestName = "Envelope_2_true")]
-        [TestCase("null", false, TestName = "Optional_null_false")]
-        [TestCase("null", true, TestName = "Optional_null_true")]
+        [TestCase("null", false, TestName = "Envelope_3_false")]
+        [TestCase("null", true, TestName = "Envelope_3_true")]
         public async Task ExistingEnvelopeShapesRemainUnchanged(string body, bool asynchronous)
         {
             _handler.Body = body;
@@ -160,8 +162,14 @@ namespace Route4MeSDKUnitTest.Tests
             _handler.Body = Envelope("");
             var parameters = new TelematicsVendorParameters
             {
-                Vendors = "55,56,57", VendorID = 55, IsIntegrated = 0, Page = 2, PerPage = 3,
-                Country = "US", Feature = "location-history", Search = "A & B + /?"
+                Vendors = "55,56,57",
+                VendorID = 55,
+                IsIntegrated = 0,
+                Page = 2,
+                PerPage = 3,
+                Country = "US",
+                Feature = "location-history",
+                Search = "A & B + /?"
             };
             parameters.ParametersCollection.Add("custom", "first");
             parameters.ParametersCollection.Add("custom", "second");
@@ -188,6 +196,62 @@ namespace Route4MeSDKUnitTest.Tests
             var vendor = new TelematicsVendors { ID = "55", Name = "Fixture vendor" };
             var json = newtonsoft ? R4MeUtils.SerializeObjectToJson(vendor, true) : R4MeUtils.SerializeObjectToJson(vendor);
             Assert.That(JObject.Parse(json).Properties().Select(property => property.Name), Is.EquivalentTo(new[] { "id", "name" }));
+        }
+
+        [Test]
+        public void FeatureMetadataMatchesExistingRichVendor()
+        {
+            var added = typeof(TelematicsVendors).GetProperty(nameof(TelematicsVendors.Features));
+            var existing = typeof(TelematicsVendor).GetProperty(nameof(TelematicsVendor.Features));
+            Assert.That(added.PropertyType, Is.EqualTo(existing.PropertyType));
+            var addedMember = added.GetCustomAttribute<DataMemberAttribute>();
+            var existingMember = existing.GetCustomAttribute<DataMemberAttribute>();
+            Assert.That(addedMember.Name, Is.EqualTo(existingMember.Name));
+            Assert.That(addedMember.EmitDefaultValue, Is.EqualTo(existingMember.EmitDefaultValue));
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        [TestCase(5)]
+        public void ExistingExamplePrintsSuppliedFeatureData(int scenario)
+        {
+            var bodies = new[]
+            {
+                Envelope(",\"features\":" + FeatureData), Envelope(""), Envelope(",\"features\":[]"),
+                "{}", Envelope(",\"features\":" + FeatureData), "{\"vendors\":[]}"
+            };
+            var expected = new[]
+            {
+                "Location & history (Tracking)", "Feature data unavailable.", "No features returned.",
+                "Vendor data unavailable.", "Unable to compare vendors.", "No vendors returned."
+            };
+            _handler.Body = bodies[scenario];
+            if (scenario == 4) _handler.Status = HttpStatusCode.BadRequest;
+            var original = Console.Out;
+            using (var output = new StringWriter())
+            {
+                try
+                {
+                    Console.SetOut(output);
+                    new Route4MeExamples { ActualApiKey = "fixture-account-key" }.VendorsComparison();
+                }
+                finally
+                {
+                    Console.SetOut(original);
+                }
+
+                Assert.That(output.ToString(), Does.Contain(expected[scenario]).And.Not.Contain("fixture-account-key"));
+                if (scenario == 0) Assert.That(output.ToString(), Does.Contain("2026-12-04T08:30:00+01:00 (Reporting)"));
+                if (scenario == 4) Assert.That(output.ToString(), Does.Not.Contain("Fixture vendor"));
+            }
+
+            Assert.That(_handler.Count, Is.EqualTo(1));
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
+            Assert.That(_handler.Uri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.TelematicsVendorsHost));
+            Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query)["vendors"], Is.EqualTo("55,56,57"));
         }
 
         private async Task<Tuple<TelematicsVendorsResponse, string>> Request(bool asynchronous, bool catalog = false,
@@ -263,9 +327,20 @@ namespace Route4MeSDKUnitTest.Tests
                 HasAuthorization = request.Headers.Authorization != null || request.Headers.Contains("x-api-key");
                 return Task.FromResult(new HttpResponseMessage(Status)
                 {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(Body))), RequestMessage = request
+                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(Body))),
+                    RequestMessage = request
                 });
             }
         }
+    }
+}
+
+namespace Route4MeSDK.Examples
+{
+    // The linked example normally receives this field from ExamplesInfrastructure.
+    // Supply only its configuration field here; all example and SDK behavior is compiled unchanged.
+    public sealed partial class Route4MeExamples
+    {
+        public string ActualApiKey;
     }
 }

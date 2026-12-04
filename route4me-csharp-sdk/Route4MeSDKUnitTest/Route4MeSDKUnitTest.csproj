@@ -9,6 +9,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\TelematicsGateWayAPI\VendorsComparison.cs" Link="Examples\VendorsComparison.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="appsettings.json" />
     <None Remove="Data\CSV\addressbook v4.csv" />
     <None Remove="Data\CSV\addresses_1000.csv" />
