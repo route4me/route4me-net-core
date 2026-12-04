@@ -161,30 +161,70 @@ namespace Route4MeSDK
 
         private static HttpContent CreateOptimizationCoordinateContent(OptimizationParameters parameters)
         {
-            var addresses = parameters?.Addresses;
-            if (addresses == null || !addresses.Any(address => address != null && address.ShouldSerializeLatitude() &&
-                (address.Latitude == 0 || address.Longitude == 0)))
+            bool NeedsZero(Address address) => address != null && address.ShouldSerializeLatitude() &&
+                (address.Latitude == 0 || address.Longitude == 0);
+
+            if (parameters?.Addresses?.Any(NeedsZero) != true && parameters?.Depots?.Any(NeedsZero) != true)
                 return null;
 
-            // Keep the existing serialization of every other field and only restore supplied zeros.
-            JObject body;
-            using (var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(R4MeUtils.SerializeObjectToJson(parameters))))
+            var json = R4MeUtils.SerializeObjectToJson(parameters);
+            StringBuilder output = null;
+            var copied = 0;
+            var line = 1;
+            var lineStart = 0;
+            using (var reader = new Newtonsoft.Json.JsonTextReader(new StringReader(json)))
             {
                 reader.DateParseHandling = Newtonsoft.Json.DateParseHandling.None;
-                body = JObject.Load(reader);
-            }
-            var serializedAddresses = (JArray)body["addresses"];
-            for (var index = 0; index < addresses.Length; index++)
-            {
-                var address = addresses[index];
-                if (address == null || !address.ShouldSerializeLatitude()) continue;
-                var serializedAddress = (JObject)serializedAddresses[index];
-                if (address.Latitude == 0) serializedAddress["lat"] = 0.0;
-                if (address.Longitude == 0) serializedAddress["lng"] = 0.0;
+                while (reader.Read())
+                {
+                    if (reader.TokenType != Newtonsoft.Json.JsonToken.StartArray || reader.Depth != 1) continue;
+                    Address[] locations;
+                    switch (reader.Path)
+                    {
+                        case "addresses": locations = parameters.Addresses; break;
+                        case "depots": locations = parameters.Depots; break;
+                        default: continue;
+                    }
+
+                    var index = 0;
+                    while (reader.Read() && reader.TokenType != Newtonsoft.Json.JsonToken.EndArray)
+                    {
+                        var address = locations[index++];
+                        if (!NeedsZero(address) || reader.TokenType != Newtonsoft.Json.JsonToken.StartObject)
+                        {
+                            reader.Skip();
+                            continue;
+                        }
+
+                        var item = JObject.Load(reader);
+                        var latitudeMissing = address.Latitude == 0 && item.Property("lat") == null;
+                        var longitudeMissing = address.Longitude == 0 && item.Property("lng") == null;
+                        if (!latitudeMissing && !longitudeMissing) continue;
+
+                        // Append only missing members. Rewriting the JSON tree would round unrelated decimal values.
+                        while (line < reader.LineNumber)
+                        {
+                            var end = json.IndexOfAny(JsonLineBreaks, lineStart);
+                            lineStart = end + (json[end] == '\r' && end + 1 < json.Length && json[end + 1] == '\n' ? 2 : 1);
+                            line++;
+                        }
+                        var close = lineStart + reader.LinePosition - 1;
+                        if (output == null) output = new StringBuilder(json.Length);
+                        output.Append(json, copied, close - copied);
+                        if (item.HasValues) output.Append(',');
+                        if (latitudeMissing) output.Append("\"lat\":0.0");
+                        if (latitudeMissing && longitudeMissing) output.Append(',');
+                        if (longitudeMissing) output.Append("\"lng\":0.0");
+                        copied = close;
+                    }
+                }
             }
 
-            return new StringContent(body.ToString(Newtonsoft.Json.Formatting.None), Encoding.UTF8, "application/json");
+            var body = output == null ? json : output.Append(json, copied, json.Length - copied).ToString();
+            return new StringContent(body, Encoding.UTF8, "application/json");
         }
+
+        private static readonly char[] JsonLineBreaks = { '\r', '\n' };
 
         /// <summary>
         ///     Generates optimized routes by order territories.
