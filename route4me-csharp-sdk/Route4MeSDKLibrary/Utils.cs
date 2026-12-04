@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 using Microsoft.Extensions.Configuration;
 
@@ -55,15 +56,25 @@ namespace Route4MeSDK
 
         public static T ReadObjectNew<T>(this Stream stream)
         {
+            var reader = new StreamReader(stream);
+            return ReadObjectNewFromStreamText<T>(reader.ReadToEnd());
+        }
+
+        internal static async Task<T> ReadObjectNewAsync<T>(this Stream stream)
+        {
+            var reader = new StreamReader(stream);
+            var text = await reader.ReadToEndAsync().ConfigureAwait(false);
+            return ReadObjectNewFromStreamText<T>(text);
+        }
+
+        private static T ReadObjectNewFromStreamText<T>(string text)
+        {
             var jsonSettings = new JsonSerializerSettings
             {
                 //NullValueHandling = ignoreNullValues ? NullValueHandling.Ignore : NullValueHandling.Include,
                 //DefaultValueHandling = DefaultValueHandling.Include,
                 ContractResolver = new DataContractResolver()
             };
-
-            var reader = new StreamReader(stream);
-            var text = reader.ReadToEnd();
 
             if (typeof(T) == typeof(GetAddressBookContactsResponse))
             {

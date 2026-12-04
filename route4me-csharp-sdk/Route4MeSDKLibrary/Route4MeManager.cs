@@ -6611,7 +6611,7 @@ namespace Route4MeSDK
                                     else
                                     {
                                         result = parseWithNewtonJson
-                                            ? response.ReadObjectNew<T>()
+                                            ? await response.ReadObjectNewAsync<T>().ConfigureAwait(false)
                                             : response.ReadObject<T>();
                                     }
                                 }
