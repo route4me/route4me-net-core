@@ -296,7 +296,7 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query).AllKeys.Where(key => key != null), Is.Empty);
             Assert.That(_handler.Authorization, Is.EqualTo("Bearer fixture-bearer"));
             Assert.That(_handler.ContentType, Is.EqualTo("application/json"));
-            Assert.That(JToken.DeepEquals(Parse(_handler.RequestBody), Parse(expectedBody)), Is.True);
+            Assert.That(JToken.DeepEquals(Parse(_handler.RequestBody), Parse(expectedBody)), Is.True, "Synthetic serialized body: " + _handler.RequestBody);
         }
 
         private sealed class ObservedResponse : HttpResponseMessage
