@@ -66,8 +66,8 @@ namespace Route4MeSDKUnitTest.Tests
         {
             _handler.Body = "{\"total\":9007199254740993,\"results\":[{\"activity_id\":\"entry\",\"member_id\":0," +
                 "\"activity_timestamp\":123.125,\"activity_type\":\"example\",\"activity_message\":\"text\"," +
-                "\"route_id\":\"route\",\"route_destination_id\":4294967297,\"note_id\":\"0007\"," +
-                "\"member\":{\"member_id\":4294967298,\"member_first_name\":\"A\",\"member_last_name\":\"B\"," +
+                "\"route_id\":\"route\",\"route_destination_id\":18446744073709551615,\"note_id\":\"0007\"," +
+                "\"member\":{\"member_id\":18446744073709551614.0,\"member_first_name\":\"A\",\"member_last_name\":\"B\"," +
                 "\"member_email\":\"fixture@example.invalid\"}},null]}";
             var result = await Request(asynchronous, null);
             Assert.That(result.Item2, Is.Null);
@@ -82,9 +82,9 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(entry.ActivityType, Is.EqualTo("example"));
             Assert.That(entry.ActivityMessage, Is.EqualTo("text"));
             Assert.That(entry.RouteId, Is.EqualTo("route"));
-            Assert.That(entry.RouteDestinationId, Is.EqualTo(4294967297L));
+            Assert.That(entry.RouteDestinationId, Is.EqualTo(18446744073709551615m));
             Assert.That(entry.NoteId, Is.EqualTo("0007"));
-            Assert.That(entry.Member.MemberId, Is.EqualTo(4294967298L));
+            Assert.That(entry.Member.MemberId, Is.EqualTo(18446744073709551614m));
             Assert.That(entry.Member.FirstName, Is.EqualTo("A"));
             Assert.That(entry.Member.LastName, Is.EqualTo("B"));
             Assert.That(entry.Member.Email, Is.EqualTo("fixture@example.invalid"));
@@ -102,8 +102,15 @@ namespace Route4MeSDKUnitTest.Tests
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
                 var query = new ActivityFeedQuery
                 {
-                    Query = "a+b & ü?", RouteId = "route/#", ActivityType = "example",
-                    MemberId = 0, Team = team, Start = 123.5m, End = 456.75m, Limit = 20, Offset = 0
+                    Query = "a+b & ü?",
+                    RouteId = "route/#",
+                    ActivityType = "example",
+                    MemberId = 0,
+                    Team = team,
+                    Start = 123.5m,
+                    End = 456.75m,
+                    Limit = 20,
+                    Offset = 4294967296m
                 };
                 var result = await Request(asynchronous, query);
                 Assert.That(result.Item2, Is.Null);
@@ -117,7 +124,7 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That(fields["start"], Is.EqualTo("123.5"));
                 Assert.That(fields["end"], Is.EqualTo("456.75"));
                 Assert.That(fields["limit"], Is.EqualTo("20"));
-                Assert.That(fields["offset"], Is.EqualTo("0"));
+                Assert.That(fields["offset"], Is.EqualTo("4294967296"));
             }
             finally
             {

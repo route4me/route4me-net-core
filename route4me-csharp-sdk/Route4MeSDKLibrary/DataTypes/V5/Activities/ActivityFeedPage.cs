@@ -45,7 +45,7 @@ namespace Route4MeSDKLibrary.DataTypes.V5.Activities
 
         /// <summary>Related route destination identifier.</summary>
         [DataMember(Name = "route_destination_id", EmitDefaultValue = false)]
-        public long? RouteDestinationId { get; set; }
+        public decimal? RouteDestinationId { get; set; }
 
         /// <summary>Related note identifier.</summary>
         [DataMember(Name = "note_id", EmitDefaultValue = false)]
@@ -62,7 +62,7 @@ namespace Route4MeSDKLibrary.DataTypes.V5.Activities
     {
         /// <summary>Member identifier.</summary>
         [DataMember(Name = "member_id", EmitDefaultValue = false)]
-        public long? MemberId { get; set; }
+        public decimal? MemberId { get; set; }
 
         /// <summary>Member first name.</summary>
         [DataMember(Name = "member_first_name", EmitDefaultValue = false)]
