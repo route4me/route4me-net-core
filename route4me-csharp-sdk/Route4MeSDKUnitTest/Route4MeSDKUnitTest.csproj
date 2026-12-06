@@ -246,4 +246,7 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\Routes\RenameRouteExample.cs" Link="Examples\RenameRouteExample.cs" />
+  </ItemGroup>
 </Project>
