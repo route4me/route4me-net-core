@@ -19,6 +19,8 @@ namespace Route4MeSDK
         public const string RouteHost = MainHost + "/api.v4/route.php";
         public const string SetGpsHost = MainHost + "/track/set.php";
         public const string GetUsersHost = MainHost + "/api.v4/user.php";
+        /// <summary>Paginated legacy member-user directory.</summary>
+        public const string MemberUsers = MainHost + "/api/member/view_users.php";
         public const string UserAuthentication = MainHost + "/actions/authenticate.php";
         public const string ValidateSession = MainHost + "/datafeed/session/validate_session.php";
         public const string UserRegistration = MainHost + "/actions/register_action.php";

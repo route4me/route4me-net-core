@@ -1,0 +1,40 @@
+name: Offline member user listing
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/member-users.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/Users/MemberUsersExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/MemberUsersTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  member-users:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore solution dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check formatting on the dependency branch
+        if: github.base_ref != 'master'
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --no-restore --verify-no-changes
+      - name: Build the SDK, examples and tests
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
+      - name: Check member listing with an in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --no-build --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.MemberUsersTests' --logger 'trx;LogFileName=member-users.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$run = Get-Content -Raw -LiteralPath TestResults/member-users.trx
+          $counts = $run.TestRun.ResultSummary.Counters
+          if ([int]$counts.total -ne 22 -or $counts.passed -ne $counts.total) { throw 'Member user cases are missing or did not pass.' }
