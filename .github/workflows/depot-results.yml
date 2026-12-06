@@ -1,0 +1,66 @@
+name: Offline depot result checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/depot-results.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/AddressBookContact.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DepotResultsTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+
+permissions:
+  contents: read
+
+jobs:
+  depot-results:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore solution dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check formatting on the dependency branch
+        if: github.base_ref != 'master'
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --no-restore --verify-no-changes
+      - name: Build the SDK, examples and tests
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
+      - name: Verify depot results using only in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --no-build --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.DepotResultsTests' --logger 'trx;LogFileName=depot-results.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/depot-results.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $families = @(
+            'ReturnsDepotFieldsAndOrder',
+            'EmptyArrayRemainsAnEmptyArray',
+            'NullJsonKeepsMissingResultSemantics',
+            'EmptyBodyKeepsMissingResultSemantics',
+            'NullEntriesKeepTheirArrayPositions',
+            'MissingOptionalFieldsKeepExistingDefaults',
+            'MalformedJsonIsReported',
+            'NonArrayJsonIsReported',
+            'TransportFailureKeepsErrorMapping',
+            'RepeatedCallsKeepIndependentResults'
+          )
+          $expected = @(
+            foreach ($scenario in 0..3) {
+              foreach ($family in $families) { "$family($scenario)" }
+              foreach ($status in 400,404,500) { "DepotHttpError_${scenario}_$status" }
+            }
+          )
+          if ($tests.Count -ne 52 -or $expected.Count -ne 52) { throw 'Expected exactly 52 depot manager/facade cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
