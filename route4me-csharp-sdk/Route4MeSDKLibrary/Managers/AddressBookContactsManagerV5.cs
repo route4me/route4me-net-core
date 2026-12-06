@@ -423,8 +423,8 @@ namespace Route4MeSDKLibrary.Managers
                 R4MEInfrastructureSettingsV5.AddressBookDepots,
                 HttpMethodType.Get,
                 null,
-                false,
-                true);
+                parseWithNewtonJson: true,
+                isString: false);
         }
 
         /// <summary>
