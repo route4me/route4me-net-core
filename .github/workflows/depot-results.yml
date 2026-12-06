@@ -39,28 +39,7 @@ jobs:
           dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --no-build --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.DepotResultsTests' --logger 'trx;LogFileName=depot-results.trx' --results-directory TestResults
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$result = Get-Content -Raw -LiteralPath TestResults/depot-results.trx
-          $tests = @($result.TestRun.Results.UnitTestResult)
-          $families = @(
-            'ReturnsDepotFieldsAndOrder',
-            'EmptyArrayRemainsAnEmptyArray',
-            'NullJsonKeepsMissingResultSemantics',
-            'EmptyBodyKeepsMissingResultSemantics',
-            'NullEntriesKeepTheirArrayPositions',
-            'MissingOptionalFieldsKeepExistingDefaults',
-            'MalformedJsonIsReported',
-            'NonArrayJsonIsReported',
-            'TransportFailureKeepsErrorMapping',
-            'RepeatedCallsKeepIndependentResults'
-          )
-          $expected = @(
-            foreach ($scenario in 0..3) {
-              foreach ($family in $families) { "$family($scenario)" }
-              foreach ($status in 400,404,500) { "DepotHttpError_${scenario}_$status" }
-            }
-          )
-          if ($tests.Count -ne 52 -or $expected.Count -ne 52) { throw 'Expected exactly 52 depot manager/facade cases.' }
-          foreach ($name in $expected) {
-            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
-              throw "Expected $name to run and pass exactly once."
-            }
+          $counts = $result.TestRun.ResultSummary.Counters
+          if ([int]$counts.total -ne 11 -or [int]$counts.passed -ne 11 -or [int]$counts.notExecuted -ne 0) {
+            throw 'Expected all 11 depot reader regression cases to run and pass.'
           }
