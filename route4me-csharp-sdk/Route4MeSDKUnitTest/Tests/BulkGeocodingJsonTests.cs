@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Newtonsoft.Json;
@@ -106,6 +107,81 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
+        [Test]
+        public void WaitsForDeferredFinalResponseBeforeReturning()
+        {
+            using (var input = new JsonInput(1))
+            {
+                var exchange = new FakeExchange(1);
+                var bulk = CreateBulk(exchange);
+                Action deliverReply = null;
+                exchange.DeferFinalResponse = deliver => Volatile.Write(ref deliverReply, deliver);
+                var returned = 0;
+                var chunks = 0;
+                var finished = 0;
+                var prematureCompletion = 0;
+                Exception failure = null;
+                bulk.AddressesChunkGeocoded += (_, args) => Interlocked.Increment(ref chunks);
+                bulk.GeocodingIsFinished += (_, args) =>
+                {
+                    if (!exchange.FinalResponseDelivered) Interlocked.Increment(ref prematureCompletion);
+                    Interlocked.Increment(ref finished);
+                };
+                var worker = new Thread(() =>
+                {
+                    try
+                    {
+                        bulk.UploadAndGeocodeLargeJsonFile(input.Path);
+                    }
+                    catch (Exception error)
+                    {
+                        failure = error;
+                    }
+                    finally
+                    {
+                        Interlocked.Exchange(ref returned, 1);
+                    }
+                })
+                {
+                    IsBackground = true
+                };
+                worker.Start();
+                try
+                {
+                    Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref deliverReply) != null ||
+                        Volatile.Read(ref returned) != 0, TimeSpan.FromSeconds(10)), Is.True);
+                    Assert.That(Volatile.Read(ref deliverReply), Is.Not.Null, "The SDK did not request the final reply.");
+                    // This dedicated synchronous worker has no test-side wait. After Emit returns,
+                    // it must either enter the SDK's managed wait or return without the response.
+                    // Observe that state, not an arbitrary period during which the task seems pending.
+                    Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref returned) != 0 ||
+                        (worker.ThreadState & ThreadState.WaitSleepJoin) != 0, TimeSpan.FromSeconds(10)), Is.True);
+                    Assert.That(Volatile.Read(ref returned), Is.Zero, "The public operation returned before its final reply.");
+                    Assert.That(Volatile.Read(ref chunks), Is.Zero);
+                    Assert.That(Volatile.Read(ref finished), Is.Zero);
+                    Assert.That(exchange.FinalResponseDelivered, Is.False);
+
+                    // Deliver from this thread only after the SDK worker is actually waiting.
+                    deliverReply();
+                    Assert.That(worker.Join(TimeSpan.FromSeconds(10)), Is.True, "The final reply did not release the operation.");
+                    Assert.That(failure, Is.Null);
+                    Assert.That(exchange.CallbackFailure, Is.Null);
+                    Assert.That(Volatile.Read(ref chunks), Is.EqualTo(1));
+                    Assert.That(Volatile.Read(ref finished), Is.GreaterThan(0));
+                    Assert.That(Volatile.Read(ref prematureCompletion), Is.Zero);
+                    Assert.That(exchange.FinalResponseDelivered, Is.True);
+                }
+                finally
+                {
+                    if (worker.IsAlive)
+                    {
+                        exchange.Abort();
+                        worker.Join(TimeSpan.FromSeconds(2));
+                    }
+                }
+            }
+        }
+
         private static async Task ReadFile(FastBulkGeocoding bulk, FakeExchange exchange, string path, bool asynchronous)
         {
             // Run even the synchronous entry point inside the bounded operation.
@@ -185,6 +261,7 @@ namespace Route4MeSDKUnitTest.Tests
             public List<string> Trace { get; } = new List<string>();
             public bool RejectUpload { get; set; }
             public Action BeforeFinalResponse { get; set; }
+            public Action<Action> DeferFinalResponse { get; set; }
             public string StorageId { get; private set; }
             public bool FinalResponseDelivered { get; private set; }
             public Exception CallbackFailure { get; private set; }
@@ -289,16 +366,22 @@ namespace Route4MeSDKUnitTest.Tests
                     var page = _current.Skip(from).Take(capacity).ToArray();
                     // The existing reader may request another page exactly at the end of a full batch.
                     if (page.Length == 0) return;
-                    if (from + page.Length == _current.Length)
-                    {
-                        BeforeFinalResponse?.Invoke();
-                        FinalResponseDelivered = Uploads.Sum(chunk => chunk.Length) == _totalAddresses;
-                    }
+                    var finalPage = from + page.Length == _current.Length;
                     var response = new JArray(page.Select(address => new JObject
                     {
                         ["address"] = new JObject { ["address"] = address }
                     }));
-                    Handler("addresses_bulk")(response);
+                    void DeliverResponse()
+                    {
+                        if (finalPage)
+                        {
+                            BeforeFinalResponse?.Invoke();
+                            FinalResponseDelivered = Uploads.Sum(chunk => chunk.Length) == _totalAddresses;
+                        }
+                        Handler("addresses_bulk")(response);
+                    }
+                    if (finalPage && DeferFinalResponse != null) DeferFinalResponse(DeliverResponse);
+                    else DeliverResponse();
                 }
                 catch (Exception error)
                 {
