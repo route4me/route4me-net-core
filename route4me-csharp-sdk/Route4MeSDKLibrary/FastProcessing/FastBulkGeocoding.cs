@@ -38,9 +38,13 @@ namespace Route4MeSDK.FastProcessing
         private int _loadedAddressesCount;
         private int _nextDownloadStage;
         private int _requestedAddresses;
-        private Socket _socket;
+        private BulkGeocodingSocket _socket;
         private int _totalCsvChunks;
         private readonly string _apiKey;
+        private readonly Action<List<AddressBookContact>> _submitCsvChunk;
+        private readonly Func<string, UploadAddressesToTemporaryStorageResponse> _uploadJson;
+        private readonly Func<string, Task<Tuple<UploadAddressesToTemporaryStorageResponse, string>>> _uploadJsonAsync;
+        private readonly BulkGeocodingSocket _providedSocket;
 
         public int CsvChunkSize { get; set; } = 300;
         public int JsonChunkSize { get; set; } = 300;
@@ -65,6 +69,21 @@ namespace Route4MeSDK.FastProcessing
             {
                 _apiKey = apiKey;
             }
+        }
+
+        internal FastBulkGeocoding(string apiKey, Action<List<AddressBookContact>> submitCsvChunk) : this(apiKey)
+        {
+            _submitCsvChunk = submitCsvChunk ?? throw new ArgumentNullException(nameof(submitCsvChunk));
+        }
+
+        internal FastBulkGeocoding(string apiKey,
+            Func<string, UploadAddressesToTemporaryStorageResponse> uploadJson,
+            Func<string, Task<Tuple<UploadAddressesToTemporaryStorageResponse, string>>> uploadJsonAsync,
+            BulkGeocodingSocket socket) : this(apiKey)
+        {
+            _uploadJson = uploadJson ?? throw new ArgumentNullException(nameof(uploadJson));
+            _uploadJsonAsync = uploadJsonAsync ?? throw new ArgumentNullException(nameof(uploadJsonAsync));
+            _providedSocket = socket ?? throw new ArgumentNullException(nameof(socket));
         }
 
         /// <summary>
@@ -213,6 +232,12 @@ namespace Route4MeSDK.FastProcessing
 
         private void CsvFileChunkIsReady(List<AddressBookContact> contactsChunk)
         {
+            if (_submitCsvChunk != null)
+            {
+                _submitCsvChunk(contactsChunk);
+                return;
+            }
+
             var route4Me = new Route4MeManagerV5(_apiKey);
             var route4MeV4 = new Route4MeManager(_apiKey);
 
@@ -332,8 +357,9 @@ namespace Route4MeSDK.FastProcessing
             else
                 jsonText = ReadJsonTextFromLargeJsonFileOfAddresses(streamSource);
 
-            var uploadResponse =
-                route4Me.UploadAddressesToTemporaryStorage(jsonText, out _);
+            var uploadResponse = _uploadJson != null
+                ? _uploadJson(jsonText)
+                : route4Me.UploadAddressesToTemporaryStorage(jsonText, out _);
 
 
             if (uploadResponse == null || !uploadResponse.Status) return null;
@@ -358,8 +384,9 @@ namespace Route4MeSDK.FastProcessing
             else
                 jsonText = ReadJsonTextFromLargeJsonFileOfAddresses(streamSource);
 
-            var uploadResponse =
-                await route4Me.UploadAddressesToTemporaryStorageAsync(jsonText).ConfigureAwait(false);
+            var uploadResponse = _uploadJsonAsync != null
+                ? await _uploadJsonAsync(jsonText).ConfigureAwait(false)
+                : await route4Me.UploadAddressesToTemporaryStorageAsync(jsonText).ConfigureAwait(false);
 
 
             if (uploadResponse == null || !uploadResponse.Item1.Status) return null;
@@ -375,10 +402,11 @@ namespace Route4MeSDK.FastProcessing
         public void DownloadGeocodedAddresses(string temporaryAddressesStorageID, int addressesInFile)
         {
             //bool done = false;
-            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls
-                                                   | SecurityProtocolType.Tls11
-                                                   | SecurityProtocolType.Tls12
-                                                   | (SecurityProtocolType)12288;
+            if (_providedSocket == null)
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls
+                                                       | SecurityProtocolType.Tls11
+                                                       | SecurityProtocolType.Tls12
+                                                       | (SecurityProtocolType)12288;
 
             _geocodedAddressesDownloadingIsDone = false;
 
@@ -388,19 +416,23 @@ namespace Route4MeSDK.FastProcessing
 
             using (var manualResetEvent = new ManualResetEvent(false))
             {
-                var options = CreateOptions();
-                options.Path = "/socket.io";
-                options.Host = "validator.route4me.com/";
-                options.AutoConnect = true;
-                options.IgnoreServerCertificateValidation = true;
-                options.Timeout = 60000;
-                options.Upgrade = true;
-                options.ForceJsonp = true;
-                options.Transports = ImmutableList.Create(Polling.NAME, WebSocket.NAME);
+                if (_providedSocket == null)
+                {
+                    var options = CreateOptions();
+                    options.Path = "/socket.io";
+                    options.Host = "validator.route4me.com/";
+                    options.AutoConnect = true;
+                    options.IgnoreServerCertificateValidation = true;
+                    options.Timeout = 60000;
+                    options.Upgrade = true;
+                    options.ForceJsonp = true;
+                    options.Transports = ImmutableList.Create(Polling.NAME, WebSocket.NAME);
 
 
-                var uri = CreateUri();
-                _socket = IO.Socket(uri, options);
+                    var uri = CreateUri();
+                    _socket = new BulkGeocodingSocket(IO.Socket(uri, options));
+                }
+                else _socket = _providedSocket;
 
 
                 _socket.On("error", message =>
@@ -599,6 +631,60 @@ namespace Route4MeSDK.FastProcessing
         public delegate void GeocodingIsFinishedEventHandler(object sender, AddressesChunkGeocodedArgs e);
 
         #endregion
+    }
+
+    // Per-instance I/O boundary; public constructors keep the existing socket client.
+    internal sealed class BulkGeocodingSocket
+    {
+        private readonly Socket _socket;
+        private readonly Action<string, Action<object>> _subscribe;
+        private readonly Action<string, object[]> _emit;
+        private readonly Action _disconnect;
+        private readonly Action _close;
+
+        internal BulkGeocodingSocket(Socket socket)
+        {
+            _socket = socket;
+        }
+
+        internal BulkGeocodingSocket(Action<string, Action<object>> subscribe,
+            Action<string, object[]> emit, Action disconnect, Action close)
+        {
+            _subscribe = subscribe ?? throw new ArgumentNullException(nameof(subscribe));
+            _emit = emit ?? throw new ArgumentNullException(nameof(emit));
+            _disconnect = disconnect ?? throw new ArgumentNullException(nameof(disconnect));
+            _close = close ?? throw new ArgumentNullException(nameof(close));
+        }
+
+        internal void On(string eventName, Action<object> handler)
+        {
+            if (_subscribe != null) _subscribe(eventName, handler);
+            else _socket.On(eventName, handler);
+        }
+
+        internal void On(string eventName, Action handler)
+        {
+            if (_subscribe != null) _subscribe(eventName, _ => handler());
+            else _socket.On(eventName, handler);
+        }
+
+        internal void Emit(string eventName, params object[] arguments)
+        {
+            if (_emit != null) _emit(eventName, arguments);
+            else _socket.Emit(eventName, arguments);
+        }
+
+        internal void Disconnect()
+        {
+            if (_disconnect != null) _disconnect();
+            else _socket.Disconnect();
+        }
+
+        internal void Close()
+        {
+            if (_close != null) _close();
+            else _socket.Close();
+        }
     }
 
     /// <summary>
