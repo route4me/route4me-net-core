@@ -1,0 +1,81 @@
+[
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/CustomerImportanceTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.CustomerImportanceTests",
+    "expected": 4
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/OptimizationVehicleParameterTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.OptimizationVehicleParameterTests",
+    "expected": 2
+  },
+  {
+    "project": "Route4MeSdkV5UnitTest",
+    "source": "V5/ResilienceTests.cs",
+    "fixture": "Route4MeSdkV5UnitTest.V5.ResilienceTests",
+    "expected": 14
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/PostRequestTimeoutTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.PostRequestTimeoutTests",
+    "expected": 4,
+    "methods": [
+      "LegacyPostHonorsShortTimeout",
+      "LegacyPostCanExceedFiveMinutes",
+      "V5PostHonorsShortTimeout",
+      "V5PostCanExceedFiveMinutes"
+    ]
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/RequestErrorFallbackTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.RequestErrorFallbackTests",
+    "expected": 12,
+    "pendingPR": 267
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/GetResponseStreamTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.GetResponseStreamTests",
+    "expected": 5,
+    "pendingPR": 268
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/SyncGetResponseStreamTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.SyncGetResponseStreamTests",
+    "expected": 14,
+    "pendingPR": 268
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/ContentCompatibilityTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.ContentCompatibilityTests",
+    "expected": 28,
+    "pendingPR": 271
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/LegacyAsyncWriteStatusTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.LegacyAsyncWriteStatusTests",
+    "expected": 94,
+    "pendingPR": 271
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/V5AsyncErrorStatusTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.V5AsyncErrorStatusTests",
+    "expected": 31,
+    "pendingPR": 332
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/V5GetResponseDisposalTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.V5GetResponseDisposalTests",
+    "expected": 25,
+    "pendingPR": 359
+  }
+]
