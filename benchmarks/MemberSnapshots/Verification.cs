@@ -162,20 +162,29 @@ namespace Route4Me.MemberSnapshotBenchmarks
             reference.Write(expected);
             for (var serializer = 0; serializer < 3; serializer++)
             {
+                var context = $" (V{(member.IsV5 ? 5 : 4)}, serializer {serializer}).";
                 var actual = Serialize(member.Model, serializer);
-                Require(actual == Serialize(reference.Model, serializer), "Serialized SDK result differs from the normalized reference.");
+                Require(actual == Serialize(reference.Model, serializer), "Serialized SDK result differs from the normalized reference" + context);
                 var body = ParseObject(actual);
-                var data = body["custom_data"];
+                var property = body.Property("custom_data");
+                Require(body.Property("CustomData") == null, "Custom data used the CLR name instead of custom_data" + context);
                 if (expected == null)
-                    Require(body.Property("custom_data") == null, "Null custom data was not omitted.");
+                {
+                    // V4 has no class DataContract: the default serializer infers its public properties.
+                    // V5's annotated member and both Newtonsoft routes omit this null value.
+                    if (!member.IsV5 && serializer == 0)
+                        Require(property != null && property.Value.Type == JTokenType.Null, "V4's inferred null custom_data member changed" + context);
+                    else
+                        Require(property == null, "Null custom data was not omitted" + context);
+                }
                 else
                 {
-                    Require(data is JObject, "Custom data was not an object.");
-                    var values = (JObject)data;
-                    Require(values.Properties().Select(property => property.Name).SequenceEqual(expected.Keys), "Serialized key spelling or order changed.");
+                    Require(property?.Value is JObject, "custom_data was not an object" + context);
+                    var values = (JObject)property.Value;
+                    Require(values.Properties().Select(entry => entry.Name).SequenceEqual(expected.Keys), "Serialized key spelling or order changed" + context);
                     foreach (var pair in expected)
                         Require(values[pair.Key].Type == JTokenType.String && values[pair.Key].Value<string>() == pair.Value,
-                            "Serialized value normalization or exact string changed.");
+                            "Serialized value normalization or exact string changed" + context);
                 }
                 comparisons++;
             }
