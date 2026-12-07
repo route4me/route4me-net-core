@@ -537,12 +537,12 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>Replaced route schedule</returns>
         public RouteScheduleResponse ReplaceRouteSchedule(string routeId, ReplaceRouteScheduleBodyRequest request, out ResultResponse resultResponse)
         {
-            var response = GetJsonObjectFromAPI<RouteScheduleResponse>(request,
+            var response = GetJsonObjectFromAPI<RouteScheduleReadResponse>(request,
                 R4MEInfrastructureSettingsV5.ReplaceRouteSchedules + $"/{routeId}",
                 HttpMethodType.Put, null, false, true,
                 out resultResponse, serializeBodyWithNewtonJson: true);
 
-            return response;
+            return response?.Response;
         }
 
         /// <summary>
