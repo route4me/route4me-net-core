@@ -1,0 +1,68 @@
+name: Offline member snapshot workloads
+
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/MemberSnapshots/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/MemberParametersV4.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/TeamResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataContractResolver.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/MemberCustomDataSnapshotTests.cs'
+      - '.github/workflows/member-snapshot-workloads.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  member-workload-correctness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the isolated consumer
+        run: dotnet build benchmarks/MemberSnapshots --configuration Release -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:TreatWarningsAsErrors=true
+      - name: Verify public snapshot behavior without measurements
+        shell: pwsh
+        run: |
+          $lines = dotnet run --no-build --configuration Release --project benchmarks/MemberSnapshots -- --verify
+          if ($LASTEXITCODE -ne 0) { $lines; exit $LASTEXITCODE }
+          $expected = 'Verified 60 public member cases, 40 copy controls, 180 serialized comparisons and 40 reset edit batches.'
+          if (@($lines | Where-Object { $_ -eq $expected }).Count -ne 1) { throw 'Missing member snapshot verification result.' }
+          $lines
+          $expected | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Retain the existing public snapshot regression suite
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~MemberCustomDataSnapshotTests --logger 'trx;LogFileName=member-snapshots.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw TestResults/member-snapshots.trx
+          $tests = @($trx.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 8 -or @($tests | Where-Object outcome -ne 'Passed').Count -gt 0) { throw 'Expected eight passing snapshot cases.' }
+          'Existing snapshot regressions: 8 passed, 0 skipped.' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+  member-workload-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline member snapshot quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
