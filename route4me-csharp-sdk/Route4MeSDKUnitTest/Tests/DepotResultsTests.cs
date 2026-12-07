@@ -12,6 +12,7 @@ using NUnit.Framework;
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 
+using Route4MeSDKLibrary;
 using Route4MeSDKLibrary.Managers;
 
 namespace Route4MeSDKUnitTest.Tests
