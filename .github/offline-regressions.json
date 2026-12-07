@@ -1,6 +1,18 @@
 [
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/BulkGeocodingCsvTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.BulkGeocodingCsvTests",
+    "expected": 5
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/BulkGeocodingJsonTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.BulkGeocodingJsonTests",
+    "expected": 9
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/CustomerImportanceTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.CustomerImportanceTests",
     "expected": 4
