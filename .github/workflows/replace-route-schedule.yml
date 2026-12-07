@@ -44,9 +44,14 @@ jobs:
           if ($testExit -ne 0) { exit $testExit }
           $expected = @()
           foreach ($kind in 0..1) { $expected += "ReplacementPreservesNestedText($kind)", "ReplacementPreservesArraysAndRequest($kind)" }
-          foreach ($scenario in 0..7) { $expected += "ReplacementAbsentDataMatchesOriginal($scenario)", "ReplacementInvalidBodyKeepsErrors($scenario)" }
+          foreach ($scenario in 0..11) { $expected += "ReplacementAbsentDataMatchesOriginal($scenario)" }
+          foreach ($scenario in 0..7) { $expected += "ReplacementInvalidBodyKeepsErrors($scenario)" }
           foreach ($scenario in 0..3) { $expected += "ReplacementHttpErrorsMatchOriginal($scenario)", "ReplacementOtherContentMatchesOriginal($scenario)", "AsyncReplacementRemainsUnchanged($scenario)" }
-          if ($tests.Count -ne 32 -or $expected.Count -ne 32) { throw 'Expected thirty-two replacement cases.' }
+          foreach ($scenario in 0..3) { $expected += "ReplacementExampleReturnsOnlyCount($scenario)" }
+          foreach ($scenario in 0..5) { $expected += "ReplacementExampleRejectsUnconfirmedResult($scenario)" }
+          foreach ($scenario in 0..7) { $expected += "ReplacementExampleRejectsInvalidInput($scenario)" }
+          $expected += 'ReplacementExampleHelpNeedsNoKey', 'ReplacementExampleMissingKeySendsNothing'
+          if ($tests.Count -ne 56 -or $expected.Count -ne 56) { throw 'Expected fifty-six replacement cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

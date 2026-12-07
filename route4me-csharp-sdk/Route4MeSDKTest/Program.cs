@@ -9,6 +9,12 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "replace-route-schedule")
+            {
+                Environment.ExitCode = ReplaceRouteScheduleExample.Run(args);
+                return;
+            }
+
             if (args.Length > 0 && args[0] == "get-schedule")
             {
                 Environment.ExitCode = GetScheduleExample.Run(args);

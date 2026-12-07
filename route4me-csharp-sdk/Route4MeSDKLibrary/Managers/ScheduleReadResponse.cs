@@ -11,11 +11,17 @@ using Route4MeSDKLibrary.DataTypes.V5.Schedules;
 
 namespace Route4MeSDKLibrary.Managers
 {
-    // Only GetSchedule and synchronous DeleteSchedule use this adapter. Public model and outbound contracts stay unchanged.
+    // These adapters are selected only by named schedule endpoints. Public model and outbound contracts stay unchanged.
     [JsonConverter(typeof(ScheduleReadResponseConverter))]
     internal sealed class ScheduleReadResponse
     {
         public ScheduleList Response { get; set; }
+    }
+
+    [JsonConverter(typeof(ScheduleReadResponseConverter))]
+    internal sealed class RouteScheduleReadResponse
+    {
+        public RouteScheduleResponse Response { get; set; }
     }
 
     internal sealed class ScheduleReadResponseConverter : JsonConverter
@@ -24,7 +30,7 @@ namespace Route4MeSDKLibrary.Managers
 
         public override bool CanConvert(Type objectType)
         {
-            return objectType == typeof(ScheduleReadResponse);
+            return objectType == typeof(ScheduleReadResponse) || objectType == typeof(RouteScheduleReadResponse);
         }
 
         public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
@@ -36,6 +42,8 @@ namespace Route4MeSDKLibrary.Managers
                 // Preserve a returned string verbatim; the legacy array reader restores its own date handling.
                 reader.DateParseHandling = DateParseHandling.None;
                 serializer.ContractResolver = new ScheduleReadResolver(originalDateHandling);
+                if (objectType == typeof(RouteScheduleReadResponse))
+                    return new RouteScheduleReadResponse { Response = serializer.Deserialize<RouteScheduleResponse>(reader) };
                 return new ScheduleReadResponse { Response = serializer.Deserialize<ScheduleList>(reader) };
             }
             finally

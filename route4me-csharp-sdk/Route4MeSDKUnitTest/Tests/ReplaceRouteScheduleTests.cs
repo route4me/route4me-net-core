@@ -141,10 +141,14 @@ namespace Route4MeSDKUnitTest.Tests
         [TestCase(5)]
         [TestCase(6)]
         [TestCase(7)]
+        [TestCase(8)]
+        [TestCase(9)]
+        [TestCase(10)]
+        [TestCase(11)]
         public void ReplacementAbsentDataMatchesOriginal(int scenario)
         {
             _handler.Kind = scenario % 2;
-            _handler.Json = new[] { "{}", "null", "{\"data\":null}", "{\"data\":[]}", "{\"data\":[null]}", "{\"data\":[{}]}", "{\"data\":[{\"schedule\":null}]}", "{\"data\":[{\"schedule\":{}}]}" }[scenario];
+            _handler.Json = new[] { "{}", "null", "{\"data\":null}", "{\"data\":[]}", "{\"data\":[null]}", "{\"data\":[{}]}", "{\"data\":[{\"schedule\":null}]}", "{\"data\":[{\"schedule\":{}}]}", "", "true", "false", "{\"route_id\":\"private-route\",\"schedule\":{\"schedule\":\"{}\"}}" }[scenario];
             AssertEquivalent(Replace(original: true), Replace());
         }
 
