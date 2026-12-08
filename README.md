@@ -130,6 +130,25 @@ using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVa
 }
 ```
 
+#### Read routes detected for an Operational Assessment member
+
+Use the numeric member ID and both timestamp bounds to list routes. For a detail read, pass the row's `InternalRouteId` as text. Either timestamp bound can be supplied independently on a detail read. Both operations return a `Data` array. [Published list example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Audit/Audit_members_detected_routes_get.sh) · [Published detail example](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Audit/Audit_members_detected_route_get.sh) · [Callable C# example](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/ReadDetectedRoutes.cs)
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+using (var manager = new DetectedRouteManager(Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var list = await manager.GetDetectedRoutesAsync(memberId, timestampFrom, timestampTo);
+    if (list.Data?.Length > 0 && !string.IsNullOrWhiteSpace(list.Data[0]?.InternalRouteId))
+    {
+        var detail = await manager.GetDetectedRouteAsync(memberId, list.Data[0].InternalRouteId);
+        Console.WriteLine($"Matching rows: {detail.Data?.Length}");
+    }
+}
+```
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)

@@ -1,6 +1,12 @@
 [
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/DetectedRouteTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.DetectedRouteTests",
+    "expected": 18
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/AssessmentAlgorithmTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.AssessmentAlgorithmTests",
     "expected": 3
