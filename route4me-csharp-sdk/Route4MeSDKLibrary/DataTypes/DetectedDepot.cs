@@ -63,10 +63,4 @@ namespace Route4MeSDKLibrary.DataTypes
         [JsonProperty("metadata")]
         public DetectedDepotMetadata Metadata { get; set; }
     }
-
-    internal sealed class DetectedDepotListResponse
-    {
-        [JsonProperty("data", Required = Required.Always)]
-        public DetectedDepot[] Data { get; set; }
-    }
 }
