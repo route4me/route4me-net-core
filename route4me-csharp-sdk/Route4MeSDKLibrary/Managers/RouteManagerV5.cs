@@ -690,22 +690,8 @@ namespace Route4MeSDKLibrary.Managers
         // The job status endpoint answers 303 when the job is done, and .NET drops the Authorization
         // header when it follows a redirect, so the follow-up request fails with 401.
         // This client does not follow redirects, so the 303 body can be read directly.
-        private static readonly Lazy<HttpClient> NoRedirectHttpClient = new Lazy<HttpClient>(() =>
-        {
-            var handler = Route4MeConfig.HttpMessageHandlerFactory?.Invoke() ?? new HttpClientHandler();
-
-            // A custom handler usually wraps the transport handler, so walk the chain to reach it.
-            var transport = handler;
-            while (transport is DelegatingHandler delegatingHandler)
-            {
-                transport = delegatingHandler.InnerHandler;
-            }
-
-            // Reflection also reaches SocketsHttpHandler, which netstandard2.0 cannot reference.
-            transport?.GetType().GetProperty("AllowAutoRedirect")?.SetValue(transport, false);
-
-            return new HttpClient(handler) { Timeout = Route4MeConfig.HttpTimeout };
-        });
+        private static readonly Lazy<HttpClient> NoRedirectHttpClient =
+            new Lazy<HttpClient>(HttpClientHolderManager.CreateNoRedirectClient);
 
         /// <summary>
         /// Returns the result of a finished asynchronous dynamic insert job.
