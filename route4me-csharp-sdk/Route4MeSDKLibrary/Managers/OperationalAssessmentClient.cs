@@ -14,16 +14,26 @@ namespace Route4MeSDKLibrary.Managers
 
         /// <param name="operationalAssessmentApiKey">API key issued by Operational Assessment.</param>
         public OperationalAssessmentClient(string operationalAssessmentApiKey)
+            : this("x-api-key", operationalAssessmentApiKey, nameof(operationalAssessmentApiKey))
         {
-            if (string.IsNullOrWhiteSpace(operationalAssessmentApiKey))
-                throw new ArgumentException("An Operational Assessment API key is required.", nameof(operationalAssessmentApiKey));
+        }
+
+        public static OperationalAssessmentClient ForSessionToken(string sessionToken)
+        {
+            return new OperationalAssessmentClient("x-auth-token", sessionToken, nameof(sessionToken));
+        }
+
+        private OperationalAssessmentClient(string header, string credential, string parameterName)
+        {
+            if (string.IsNullOrWhiteSpace(credential) || credential.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+                throw new ArgumentException("A valid Operational Assessment credential is required.", parameterName);
 
             var handler = Route4MeConfig.HttpMessageHandlerFactory?.Invoke()
                 ?? new HttpClientHandler { AllowAutoRedirect = false };
             client = new HttpClient(handler) { Timeout = Route4MeConfig.HttpTimeout };
             try
             {
-                client.DefaultRequestHeaders.Add("x-api-key", operationalAssessmentApiKey);
+                client.DefaultRequestHeaders.Add(header, credential);
                 client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
             }
             catch
