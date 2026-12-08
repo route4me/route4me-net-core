@@ -4,6 +4,29 @@
 
 Use `OperationalAssessmentReportSettingsManager` to read settings, create or update the supplied settings object, or reset custom settings to defaults. Sync and async methods use an Operational Assessment API key in a header. See the [callable examples and request/response guide](Route4MeSDKTest/Examples/OperationalAssessment/REPORT_SETTINGS.md); the write examples run only when explicitly invoked.
 
+### Detect stops from a vehicle trace
+
+`StopDetectionManager.DetectStops` and `DetectStopsAsync` post the supplied JSON object to Operational Assessment using its API key in the `x-api-key` header. The body contains `vehicle_median_int`, `trace` and `max_distance`. Each trace row contains two coordinate numbers followed by two integers, in that order. Construct those integers as integer tokens to retain wide values. [Detect Stops API](https://route4me.github.io/route4me-api-docs/#detect-stops) · [Published request](https://github.com/route4me/route4me-curl/blob/c96af7da7f3fbd11b71b84e172c10e32401d619c/Linux/Route4Me%20OA/Stops/Stops_detect_stops_data.json) · [Trace schema](https://github.com/route4me/route4me-json-schemas/blob/3dedcaedcd8b23dd13637b8203d91e88a10e496d/oa/Vehicle_trace.json)
+
+```csharp
+using Newtonsoft.Json.Linq;
+using Route4MeSDKLibrary.Managers;
+
+var request = new JObject
+{
+    ["vehicle_median_int"] = 8,
+    ["trace"] = new JArray { new JArray(0.125m, -0.25m, 1000L, 2L) },
+    ["max_distance"] = 20
+};
+using (var manager = new StopDetectionManager(operationalAssessmentApiKey))
+{
+    var response = await manager.DetectStopsAsync(request, cancellationToken);
+    var stops = (JArray)response["stops"];
+}
+```
+
+The response object preserves the stop order and additional fields. Each stop can carry `index`, `stop_duration`, `timestamp`, `timestamp_next` and `point`. The SDK reads fractional response values as .NET decimals and integer values as JSON integer tokens. [Response schema](https://github.com/route4me/route4me-json-schemas/blob/3dedcaedcd8b23dd13637b8203d91e88a10e496d/oa/Stops_detect_stops_response.json) · [Callable C# example](Route4MeSDKTest/Examples/OperationalAssessment/StopDetectionExample.cs)
+
 ### What does Route4Me do?
 In layman's terms Route4Me solves complex variations of the [traveling salesman problem](https://blog.route4me.com/traveling-salesman-problem/) and the [vehicle routing problem](https://blog.route4me.com/vehicle-routing-problems-real-life-solutions/). In more technical terms, Route4Me solves HP-hard logistics problems that span several mathematical and scientific disciplines such as industrial engineering, operations research, algorithmic graph theory, computational geometry, combinatorial optimization, fleet management, field service management, [telematics](https://telematics.route4me.com/).
 
