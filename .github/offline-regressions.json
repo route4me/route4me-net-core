@@ -13,6 +13,12 @@
   },
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/OperationalAssessmentApiKeyTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.OperationalAssessmentApiKeyTests",
+    "expected": 21
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/DetectedDepotTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.DetectedDepotTests",
     "expected": 10
