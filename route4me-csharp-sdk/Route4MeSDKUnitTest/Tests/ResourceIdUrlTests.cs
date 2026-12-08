@@ -17,7 +17,10 @@ namespace Route4MeSDKUnitTest.Tests
     public class ResourceIdUrlTests
     {
         [TestCase("abc-123", "abc-123")]
-        [TestCase("a/b %2F?#é", "a%2Fb%20%252F%3F%23%C3%A9")]
+        [TestCase("a/b %2F?#é", "a%2Fb%20%2F%3F%23%C3%A9")]
+        [TestCase("profile%20name", "profile%20name")]
+        [TestCase("a%2Fb%20%252F%3F%23%C3%A9", "a%2Fb%20%252F%3F%23%C3%A9")]
+        [TestCase("100% done%2", "100%25%20done%252")]
         public async Task FacilityOperationsUseOnePathSegment(string id, string encoded)
         {
             var manager = new FacilityManagerV5("fixture-key");
@@ -43,7 +46,10 @@ namespace Route4MeSDKUnitTest.Tests
         }
 
         [TestCase("abc-123", "abc-123")]
-        [TestCase("a/b %2F?#é", "a%2Fb%20%252F%3F%23%C3%A9")]
+        [TestCase("a/b %2F?#é", "a%2Fb%20%2F%3F%23%C3%A9")]
+        [TestCase("profile%20name", "profile%20name")]
+        [TestCase("a%2Fb%20%252F%3F%23%C3%A9", "a%2Fb%20%252F%3F%23%C3%A9")]
+        [TestCase("100% done%2", "100%25%20done%252")]
         public async Task ProfileOperationsUseOnePathSegment(string id, string encoded)
         {
             var manager = new OptimizationProfileManagerV5("fixture-key");
@@ -67,6 +73,8 @@ namespace Route4MeSDKUnitTest.Tests
 
         [TestCase(".")]
         [TestCase("..")]
+        [TestCase("%2e")]
+        [TestCase(".%2E")]
         public void RelativePathSegmentsAreRejectedBeforeSending(string id)
         {
             var facilities = new FacilityManagerV5("fixture-key");
