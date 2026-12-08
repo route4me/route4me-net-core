@@ -53,7 +53,7 @@ namespace Route4MeSDKLibrary.Managers
         }
 
         public async Task<JObject> WriteAsync(HttpMethod method, string resource, JObject payload,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken, FloatParseHandling? floatParseHandling = null)
         {
             using (var request = new HttpRequestMessage(method, BaseUrl + resource))
             {
@@ -64,8 +64,9 @@ namespace Route4MeSDKLibrary.Managers
                 {
                     response.EnsureSuccessStatusCode();
                     var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                    return JsonConvert.DeserializeObject<JObject>(json,
-                        new JsonSerializerSettings { DateParseHandling = DateParseHandling.None })
+                    var settings = new JsonSerializerSettings { DateParseHandling = DateParseHandling.None };
+                    if (floatParseHandling.HasValue) settings.FloatParseHandling = floatParseHandling.Value;
+                    return JsonConvert.DeserializeObject<JObject>(json, settings)
                         ?? throw new JsonSerializationException("Expected an Operational Assessment response object.");
                 }
             }
