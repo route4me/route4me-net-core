@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
@@ -36,6 +37,26 @@ namespace Route4MeSDKLibrary.Managers
         {
             ApiKey = apiKey;
             Logger = logger;
+        }
+
+        internal static string GetResourceUrl(string collectionUrl, string id)
+        {
+            // System.Uri resolves standalone dot segments even when the dots are percent-encoded.
+            var decodedId = Uri.UnescapeDataString(id);
+            if (decodedId == "." || decodedId == "..")
+            {
+                throw new ArgumentException("A resource ID cannot be a relative path segment.", nameof(id));
+            }
+
+            var segment = Uri.EscapeDataString(id);
+            if (id.IndexOf('%') >= 0)
+            {
+                // Callers can already supply a percent-escaped segment. Restore its valid escapes
+                // while leaving a bare percent sign and newly escaped delimiters encoded.
+                segment = Regex.Replace(segment, "%25(?=[0-9A-Fa-f]{2})", "%");
+            }
+
+            return collectionUrl + "/" + segment;
         }
 
         public string GetStringResponseFromAPI(GenericParameters optimizationParameters,
