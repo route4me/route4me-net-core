@@ -130,6 +130,22 @@ using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVa
 }
 ```
 
+#### Read a page of Operational Assessment analysis monitoring
+
+Pass a zero-based row offset, a page length and a period in Unix seconds. `RecordsTotal` and `RecordsFiltered` are the counts supplied by the service. `Data` contains the rows for the requested page. Use an Operational Assessment key with this manager. [Monitoring API](https://route4me.github.io/route4me-api-docs/#monitoring) · [Callable example](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/ReadAnalysisMonitoring.cs)
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+using (var manager = new AssessmentAnalysisManager(Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var page = await manager.GetAnalysisMonitoringAsync(
+        start: 0, length: 25, timestampFrom: 1704067200, timestampTo: 1704153600);
+    Console.WriteLine($"Rows on this page: {page.Data?.Length}, filtered: {page.RecordsFiltered}, total: {page.RecordsTotal}");
+}
+```
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
