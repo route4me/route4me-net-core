@@ -8,7 +8,7 @@ using Route4MeSDKLibrary.DataTypes;
 namespace Route4MeSDKLibrary.Managers
 {
     /// <summary>Reads Operational Assessment analysis data.</summary>
-    public sealed class AssessmentAnalysisManager : IDisposable
+    public sealed partial class AssessmentAnalysisManager : IDisposable
     {
         private readonly OperationalAssessmentClient client;
 

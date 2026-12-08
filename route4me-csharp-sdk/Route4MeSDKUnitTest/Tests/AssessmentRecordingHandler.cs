@@ -25,7 +25,7 @@ namespace Route4MeSDKUnitTest.Tests
             Calls++;
             Method = request.Method;
             Uri = request.RequestUri;
-            ApiKey = request.Headers.GetValues("x-api-key").Single();
+            ApiKey = request.Headers.TryGetValues("x-api-key", out var keys) ? keys.Single() : null;
             Accept = request.Headers.Accept.Select(item => item.MediaType).ToArray();
             return Task.FromResult(new HttpResponseMessage(Status)
             {

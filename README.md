@@ -146,6 +146,12 @@ using (var manager = new AssessmentAnalysisManager(Environment.GetEnvironmentVar
 }
 ```
 
+#### Read Operational Assessment reports and route summaries
+
+`AssessmentAnalysisManager` reads the complete JSON object for a generated report, a member summary, an original-route summary or an analyzed-route summary. Use `AssessmentAnalysisOptions` to select report sections. Member and original-route summaries also accept optional start and trim timestamps. A service error containing `code` and `error` raises `AssessmentAnalysisException`; its `Response` property retains the full error object. These four calls send the OA key in the service's documented `api_key` query parameter. [Service reference](https://route4me.github.io/route4me-api-docs/#analysis) · [Callable example](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/ReadAnalysisReports.cs)
+
+Use `DownloadRoutesComparisonReportAsync` with an analyzed route ID, CSV or XLS format, and a writable stream. The SDK streams the original bytes at the destination's current position and leaves the stream open. A cancellation or transfer failure can leave a partial file. [C++ comparison request contract](https://github.com/route4me/route4me-cpp-sdk/pull/233)
+
 #### Download an Operational Assessment business summary
 
 Choose CSV, XLS or PDF and supply the member ID and start and end timestamps in Unix seconds. The manager copies the report bytes into your writable stream at its current position. You own the stream. If a transfer is interrupted, the stream can contain a partial report. [Download Business Summary API](https://route4me.github.io/route4me-api-docs/#download-business-summary) · [Callable example](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/DownloadBusinessSummary.cs)
