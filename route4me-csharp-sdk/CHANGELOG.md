@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Synchronous temporary-address uploads and geocoding saves now start asynchronous transport away from a caller synchronization context or custom task scheduler. Existing payloads, results, errors and asynchronous APIs are preserved.
 - Facility and optimization-profile methods now send each ID as one URL path segment and preserve valid percent escapes supplied by callers. If an ID contains literal text such as `%20`, pass `Uri.EscapeDataString(id)` to express that literal value.
 
 ## [v8.14.1] - 2026-03-04
