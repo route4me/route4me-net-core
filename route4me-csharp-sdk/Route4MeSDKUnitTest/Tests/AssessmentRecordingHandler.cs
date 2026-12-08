@@ -16,6 +16,8 @@ namespace Route4MeSDKUnitTest.Tests
         public Uri Uri { get; private set; }
         public string ApiKey { get; private set; }
         public int Calls { get; private set; }
+        public bool HasContent { get; private set; }
+        public string Accept { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -23,6 +25,8 @@ namespace Route4MeSDKUnitTest.Tests
             Method = request.Method;
             Uri = request.RequestUri;
             ApiKey = request.Headers.GetValues("x-api-key").Single();
+            HasContent = request.Content != null;
+            Accept = request.Headers.Accept.Single().MediaType;
             return Task.FromResult(new HttpResponseMessage(Status)
             {
                 Content = new StringContent(Body, Encoding.UTF8, "application/json")
