@@ -33,13 +33,14 @@ namespace Route4MeSDKLibrary.Managers
             }
         }
 
-        public async Task<T> ReadAsync<T>(string resource, CancellationToken cancellationToken) where T : class
+        public async Task<T> ReadAsync<T>(string resource, CancellationToken cancellationToken,
+            JsonSerializerSettings settings = null) where T : class
         {
             using (var response = await client.GetAsync("https://oa.route4me.com/api/v1/" + resource, cancellationToken).ConfigureAwait(false))
             {
                 response.EnsureSuccessStatusCode();
                 var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                return JsonConvert.DeserializeObject<T>(json)
+                return JsonConvert.DeserializeObject<T>(json, settings)
                     ?? throw new JsonSerializationException("Expected an Operational Assessment response.");
             }
         }
