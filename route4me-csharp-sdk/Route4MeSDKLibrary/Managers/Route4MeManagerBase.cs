@@ -38,6 +38,17 @@ namespace Route4MeSDKLibrary.Managers
             Logger = logger;
         }
 
+        internal static string GetResourceUrl(string collectionUrl, string id)
+        {
+            // System.Uri resolves standalone dot segments even when the dots are percent-encoded.
+            if (id == "." || id == "..")
+            {
+                throw new ArgumentException("A resource ID cannot be a relative path segment.", nameof(id));
+            }
+
+            return collectionUrl + "/" + Uri.EscapeDataString(id);
+        }
+
         public string GetStringResponseFromAPI(GenericParameters optimizationParameters,
             string url,
             HttpMethodType httpMethod,
