@@ -19,6 +19,7 @@ namespace Route4MeSDKUnitTest.Tests
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Calls++;
             Method = request.Method;
             Uri = request.RequestUri;
