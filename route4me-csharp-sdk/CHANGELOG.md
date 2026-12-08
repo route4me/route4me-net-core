@@ -3,6 +3,8 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- Set `ScheduleCalendarQuery.RouteId` to filter calendar results for one route in `GetScheduleCalendar` and `GetScheduleCalendarAsync`. It uses the same `route_id` entry as `ParametersCollection`.
+
 - Facility and optimization-profile methods now send each ID as one URL path segment and preserve valid percent escapes supplied by callers. If an ID contains literal text such as `%20`, pass `Uri.EscapeDataString(id)` to express that literal value.
 
 ## [v8.14.1] - 2026-03-04
