@@ -114,6 +114,22 @@ using (var manager = new DetectedDepotManager(Environment.GetEnvironmentVariable
 }
 ```
 
+#### List Operational Assessment algorithms
+
+Use the algorithm ID returned by this request to filter detected depots by their detection algorithm.
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var algorithms = await manager.GetSystemAlgorithmsAsync();
+    foreach (var algorithm in algorithms)
+        Console.WriteLine($"{algorithm.AlgorithmId}: {algorithm.AlgorithmName}");
+}
+```
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
