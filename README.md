@@ -130,6 +130,25 @@ using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVa
 }
 ```
 
+#### Read Operational Assessment report settings
+
+The report-settings manager reads one user's settings with an Operational Assessment API key. Pass a raw user ID; the manager encodes it once in the query and sends the key only in the `x-api-key` header.
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+// Inside an async method, provide the existing user's ID.
+using (var manager = new OperationalAssessmentReportSettingsManager(
+    Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var response = await manager.GetReportSettingsAsync(userId);
+    Console.WriteLine(response.Settings == null ? "Settings unavailable" : "Settings available");
+}
+```
+
+See the [callable example and response-field guide](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/REPORT_SETTINGS.md). Missing settings values remain nullable; this read does not create or reset report settings.
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
