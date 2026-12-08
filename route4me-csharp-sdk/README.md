@@ -1,5 +1,9 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### Operational Assessment affiliate reads
+
+`OperationalAssessmentAffiliateManager` reads the affiliate list, active list and one affiliate's details with OA header authentication. See the [request contract and callable example](Route4MeSDKTest/Examples/OperationalAssessment/AFFILIATES.md).
+
 ### What does Route4Me do?
 In layman's terms Route4Me solves complex variations of the [traveling salesman problem](https://blog.route4me.com/traveling-salesman-problem/) and the [vehicle routing problem](https://blog.route4me.com/vehicle-routing-problems-real-life-solutions/). In more technical terms, Route4Me solves HP-hard logistics problems that span several mathematical and scientific disciplines such as industrial engineering, operations research, algorithmic graph theory, computational geometry, combinatorial optimization, fleet management, field service management, [telematics](https://telematics.route4me.com/).
 
