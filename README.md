@@ -94,6 +94,23 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 ### Examples
 Route4Me examples can be found [here](https://github.com/route4me/route4me-net-core/tree/master/route4me-csharp-sdk/Route4MeSDKTest/)
 
+#### List production V5 telematics connections
+
+`TelematicsConnectionListManagerV5` reads a page from the V5 proxy for the Telematics API. It sends the API credential in the Authorization bearer header. Omit either pagination argument to leave its value to the service. Page numbers start at 1 and `perPage` accepts 1 through 100. [Production proxy specification](https://integrate.route4me.com/reference/list-telematics-connections.md)
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+using (var manager = new TelematicsConnectionListManagerV5(apiKey))
+{
+    var connections = await manager.ListConnectionsAsync(page: 1, perPage: 25);
+    Console.WriteLine(connections.Length);
+}
+```
+
+Each returned connection can contain vendor credentials. The example prints only the count. An HTTP error reports its status code, and an invalid JSON response raises `JsonSerializationException`. [Callable C# example](route4me-csharp-sdk/Route4MeSDKTest/Examples/TelematicsGateWayAPI/ListProductionConnectionsExample.cs)
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
