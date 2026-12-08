@@ -130,6 +130,25 @@ using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVa
 }
 ```
 
+#### Read Operational Assessment affiliates
+
+Use an administrator's OA API key to read affiliate lists and details. Only the returned count is printed here; an absent array is reported as unavailable.
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+// Inside an async method. Omit limit to leave it unspecified in the request.
+using (var manager = new OperationalAssessmentAffiliateManager(
+    Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var response = await manager.GetAffiliatesAsync(limit: 500);
+    Console.WriteLine(response.Data == null ? "Affiliates unavailable" : $"Affiliates returned: {response.Data.Length}");
+}
+```
+
+The [callable example and contract guide](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/AFFILIATES.md) also cover active affiliates and an explicit affiliate ID. The optional limit is not a complete pagination interface.
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
