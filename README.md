@@ -146,6 +146,23 @@ using (var manager = new AssessmentAnalysisManager(Environment.GetEnvironmentVar
 }
 ```
 
+#### Download an Operational Assessment business summary
+
+Choose CSV, XLS or PDF and supply the member ID and start and end timestamps in Unix seconds. The manager copies the report bytes into your writable stream at its current position. You own the stream. If a transfer is interrupted, the stream can contain a partial report. [Download Business Summary API](https://route4me.github.io/route4me-api-docs/#download-business-summary) · [Callable example](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/DownloadBusinessSummary.cs)
+
+```csharp
+using System;
+using System.IO;
+using Route4MeSDKLibrary.DataTypes;
+using Route4MeSDKLibrary.Managers;
+
+using (var manager = new AssessmentAnalysisManager(Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+using (var destination = File.Create("business-summary.pdf"))
+{
+    await manager.DownloadBusinessSummaryAsync(memberId, 1704067200, 1704153600, AssessmentReportFormat.Pdf, destination);
+}
+```
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
