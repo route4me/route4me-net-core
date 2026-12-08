@@ -23,13 +23,22 @@ namespace Route4MeSDKUnitTest.Tests
         private readonly Handler _handler;
 
         public InMemorySdkTransport(string endpoint, string responseBody, HttpStatusCode status = HttpStatusCode.OK)
+            : this(endpoint, (request, cancellationToken) => Task.FromResult(new HttpResponseMessage(status)
+            {
+                Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(responseBody))),
+                RequestMessage = request
+            }))
+        {
+        }
+
+        public InMemorySdkTransport(string endpoint, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
         {
             _origin = new Uri(endpoint).GetLeftPart(UriPartial.Authority);
             var holder = typeof(Route4MeConfig).Assembly.GetType("Route4MeSDKLibrary.HttpClientHolderManager", true);
             const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
             _clients = (IDictionary)holder.GetField("HttpClientWrappers", flags).GetValue(null);
             _syncRoot = holder.GetField("SyncRoot", flags).GetValue(null);
-            _handler = new Handler(responseBody, status);
+            _handler = new Handler(send);
             lock (_syncRoot)
             {
                 _previousClient = _clients[_origin];
@@ -60,13 +69,11 @@ namespace Route4MeSDKUnitTest.Tests
 
         private sealed class Handler : HttpMessageHandler
         {
-            private readonly string _responseBody;
-            private readonly HttpStatusCode _status;
+            private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _send;
 
-            public Handler(string responseBody, HttpStatusCode status)
+            public Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
             {
-                _responseBody = responseBody;
-                _status = status;
+                _send = send;
             }
 
             public HttpMethod Method { get; private set; }
@@ -78,11 +85,7 @@ namespace Route4MeSDKUnitTest.Tests
                 RequestCount++;
                 Method = request.Method;
                 RequestUri = request.RequestUri;
-                return Task.FromResult(new HttpResponseMessage(_status)
-                {
-                    Content = new StreamContent(new MemoryStream(Encoding.UTF8.GetBytes(_responseBody))),
-                    RequestMessage = request
-                });
+                return _send(request, cancellationToken);
             }
         }
     }
