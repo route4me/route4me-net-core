@@ -3,7 +3,7 @@
     "project": "Route4MeSDKUnitTest",
     "source": "Tests/LegacyDistanceTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.LegacyDistanceTests",
-    "expected": 9
+    "expected": 11
   },
   {
     "project": "Route4MeSDKUnitTest",
