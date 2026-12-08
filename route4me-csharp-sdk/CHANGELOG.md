@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- `OperationalAssessmentAffiliateManager` provides synchronous and asynchronous affiliate list, active-list and detail reads using an administrator's OA API key in the request header. The all-affiliates request accepts the optional `limit` query value demonstrated by the published cURL example.
+- Typed affiliate list/detail responses preserve optional values, including missing measurement versus zero. A callable example reports returned counts and detail availability without printing account data.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
