@@ -10,6 +10,24 @@ namespace Route4MeSDK.QueryTypes
     {
         private int? timezoneOffsetMinutes;
 
+        /// <summary>Optional route ID used to filter the schedule calendar. Setting null removes the filter.</summary>
+        [IgnoreDataMember]
+        public string RouteId
+        {
+            get => ParametersCollection?["route_id"];
+            set
+            {
+                if (value == null)
+                {
+                    ParametersCollection?.Remove("route_id");
+                    return;
+                }
+
+                if (ParametersCollection == null) PrepareForSerialization();
+                ParametersCollection["route_id"] = value;
+            }
+        }
+
         /// <summary>
         ///     Start date to filter the schedules in the string format (e.g. 2020-10-27).
         /// </summary>

@@ -11,6 +11,13 @@ namespace Route4MeSDK.Examples
         /// </summary>
         public void GetScheduleCalendar()
         {
+            GetScheduleCalendarForRoute(null);
+        }
+
+        /// <summary>Get calendar counts for one route within the example's date range.</summary>
+        /// <param name="routeId">The route ID. Pass null for the account-wide calendar.</param>
+        public void GetScheduleCalendarForRoute(string routeId)
+        {
             var route4Me = new Route4MeManager(ActualApiKey);
 
             if (!route4Me.MemberHasCommercialCapability(
@@ -23,6 +30,7 @@ namespace Route4MeSDK.Examples
 
             var calendarQuery = new ScheduleCalendarQuery()
             {
+                RouteId = routeId,
                 DateFromString = (DateTime.Now - days5).ToString("yyyy-MM-dd"),
                 DateToString = (DateTime.Now + days5).ToString("yyyy-MM-dd"),
                 TimezoneOffsetMinutes = 4 * 60,

@@ -1,6 +1,12 @@
 [
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/ScheduleCalendarRouteTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.ScheduleCalendarRouteTests",
+    "expected": 9
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/ResourceIdUrlTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.ResourceIdUrlTests",
     "expected": 14
