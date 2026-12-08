@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- Operational Assessment actual, combined and optimized route-data GET methods with synchronous and asynchronous variants, header authentication and cancellation support.
+- Complete JSON-object responses retain the distinct route document shapes and unknown nested fields; ISO-looking strings are not converted to dates.
+- Callable count-only route-data examples and an offline regression cohort covering the public methods.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification

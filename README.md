@@ -130,6 +130,10 @@ using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVa
 }
 ```
 
+#### Read Operational Assessment route data
+
+`OperationalAssessmentRouteDataManager` reads actual, combined and optimized route documents by their existing IDs. It returns complete JSON objects and supports synchronous and asynchronous calls. The [route-data guide and callable examples](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/ROUTE_DATA.md) show count-only summaries without printing route records.
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
