@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- `TelematicsConnectionListManagerV5.ListConnections` and `ListConnectionsAsync` list connections through the production V5 proxy. Both accept optional page and page-size parameters and return the service's connection records.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
