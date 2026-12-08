@@ -230,6 +230,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Route4MeSDKLibrary\Route4MeSDKLibrary.csproj" />
     <Compile Include="..\Route4MeSDKTest\Examples\OperationalAssessment\AffiliateReadExample.cs" Link="Examples\OperationalAssessment\AffiliateReadExample.cs" />
+    <Compile Include="..\Route4MeSDKTest\Examples\OperationalAssessment\DirectoryReadExample.cs" Link="Examples\OperationalAssessment\DirectoryReadExample.cs" />
   </ItemGroup>
 
   <ItemGroup>
