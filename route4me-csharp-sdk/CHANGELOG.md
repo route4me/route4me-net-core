@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- `DetectedRouteManager` provides synchronous and asynchronous Operational Assessment detected-route list and detail reads, using an OA API key in the request header. List reads require both timestamp bounds; detail reads allow either bound to be omitted independently.
+- `DetectedRouteResponse` and `DetectedRoute` expose the returned route and vehicle fields, retain additional response members, and preserve absent optional values. A callable example demonstrates list and detail requests.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
