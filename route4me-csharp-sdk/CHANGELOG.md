@@ -1,6 +1,11 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- Operational Assessment statistics: synchronous and asynchronous reads for GPS tracks, analysis sessions, detected depots, created routes, route destinations, detected stops and telematics connections.
+- Shared explicit time-range query, optional grouping/filter fields, nullable count results and preserved additional grouping fields. Includes a callable example that prints only bucket counts.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
