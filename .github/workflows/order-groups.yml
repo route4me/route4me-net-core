@@ -15,6 +15,10 @@ on:
       - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Orders/ORDER_GROUPS.md'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OrderGroupsTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OrderGroupProfileTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Orders/OrderGroupProfileExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Orders/ORDER_GROUP_PROFILE.md'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeConfig.cs'
 
 permissions:
   contents: read
@@ -50,6 +54,33 @@ jobs:
             'HelpMakesNoRequest'
           )
           if ($tests.Count -ne 101 -or $expected.Count -ne 101) { throw 'Expected all 101 order grouping cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+      - name: Verify profile assignment and the callable example offline
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --no-build --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.OrderGroupProfileTests' --logger 'trx;LogFileName=order-group-profile.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/order-group-profile.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            foreach ($mode in @('Sync', 'Async')) {
+              foreach ($scenario in 0..3) { "Success_${scenario}_$mode" }
+              foreach ($status in @(302, 400, 503)) { "Http_${status}_$mode" }
+              foreach ($scenario in 0..1) { "Fault_${scenario}_$mode" }
+              "Invalid_$mode"
+              "Example_$mode"
+            }
+            'RepeatedCalls'
+            'AsyncWaitsForCompleteText'
+            'CancellationBeforeSend'
+            'CancellationDuringBody'
+          )
+          if ($tests.Count -ne 26 -or $expected.Count -ne 26) { throw 'Expected all 26 order group profile assignment cases.' }
           foreach ($name in $expected) {
             if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
               throw "Expected $name to run and pass exactly once."

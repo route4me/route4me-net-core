@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- V5 order group optimization profile assignment through synchronous and cancellable asynchronous methods. The request uses bearer authentication and two explicit string IDs; successful response text is preserved. Includes a callable example and hosted offline verification. Requests are not retried or redirected.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
