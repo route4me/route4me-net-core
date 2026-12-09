@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -29,6 +30,7 @@ namespace Route4MeSDKUnitTest.Tests
         private object _cacheLock;
         private object _previousClient;
         private StreamHandler _handler;
+        private Route4MeManager _manager;
 
         [SetUp]
         public void InstallTransport()
@@ -44,6 +46,7 @@ namespace Route4MeSDKUnitTest.Tests
                 _clients.Remove(_origin);
                 Route4MeConfig.HttpMessageHandlerFactory = () => _handler;
             }
+            _manager = new Route4MeManager(string.Empty);
         }
 
         [TearDown]
@@ -58,17 +61,20 @@ namespace Route4MeSDKUnitTest.Tests
                 if (testClient != null)
                     ((HttpClient)testClient.GetType().GetProperty("HttpClient").GetValue(testClient)).Dispose();
             }
-            _handler.Response?.Dispose();
+            foreach (var response in _handler.Responses) response.Dispose();
             _handler.Dispose();
         }
 
         [TestCase(0, 0, TestName = "SyncTyped_0_0")]
         [TestCase(0, 1, TestName = "SyncTyped_0_1")]
         [TestCase(0, 2, TestName = "SyncTyped_0_2")]
-        [TestCase(1, 0, TestName = "SyncTyped_1_0")]
-        [TestCase(1, 1, TestName = "SyncTyped_1_1")]
         [TestCase(1, 2, TestName = "SyncTyped_1_2")]
         public void TypedGetClosesStreamsAfterMaterialization(int parser, int body)
+        {
+            AssertTypedGet(parser, body);
+        }
+
+        private void AssertTypedGet(int parser, int body)
         {
             SetBody(body == 0 ? SuccessBody(parser) : body == 1 ? "{" : "null");
             var result = ReadTyped(parser, out var error);
@@ -142,12 +148,53 @@ namespace Route4MeSDKUnitTest.Tests
             AssertStreamClosed();
         }
 
+        [TestCase(0, false, TestName = "SyncTyped_1_0")]
+        [TestCase(1, true, TestName = "SyncTyped_1_1")]
+        public async Task RepeatedPublicGetsReleaseEachStreamBeforeTheNextCall(int firstBody, bool repeatAsync)
+        {
+            AssertTypedGet(1, firstBody);
+            string[] returnedIds = { "first-route", null, "second-route", null, "last-route" };
+            for (int call = 0; call < returnedIds.Length; call++)
+            {
+                var returnedId = returnedIds[call];
+                var requestedId = returnedId ?? "malformed-route";
+                var parameters = new RouteParametersQuery { RouteId = requestedId };
+                SetBody(returnedId == null ? "{" : "{\"route_id\":\"" + returnedId + "\"}");
+
+                DataObjectRoute route;
+                string error;
+                if (repeatAsync)
+                {
+                    var result = await _manager.GetLastLocationAsync(parameters);
+                    route = result.Item1;
+                    error = result.Item2;
+                }
+                else
+                {
+                    route = _manager.GetLastLocation(parameters, out error);
+                }
+
+                AssertStreamClosed();
+                AssertRequest(1, call + 2, requestedId);
+                Assert.That(parameters.RouteId, Is.EqualTo(requestedId));
+                if (returnedId == null)
+                {
+                    Assert.That(route, Is.Null);
+                    Assert.That(error, Is.Not.Null.And.Not.Empty);
+                }
+                else
+                {
+                    Assert.That(route?.RouteId, Is.EqualTo(returnedId));
+                    Assert.That(error, Is.Empty);
+                }
+            }
+        }
+
         private object ReadTyped(int parser, out string error)
         {
-            var manager = new Route4MeManager(string.Empty);
             return parser == 0
-                ? (object)manager.GetAvoidanceZone(new AvoidanceZoneQuery { TerritoryId = "fixture-zone" }, out error)
-                : manager.GetLastLocation(new RouteParametersQuery { RouteId = "fixture-route" }, out error);
+                ? (object)_manager.GetAvoidanceZone(new AvoidanceZoneQuery { TerritoryId = "fixture-zone" }, out error)
+                : _manager.GetLastLocation(new RouteParametersQuery { RouteId = "fixture-route" }, out error);
         }
 
         private static string SuccessBody(int parser)
@@ -158,16 +205,17 @@ namespace Route4MeSDKUnitTest.Tests
         private void SetBody(string body, HttpStatusCode status = HttpStatusCode.OK)
         {
             _handler.Stream = new TrackingStream(body);
-            _handler.Response = new HttpResponseMessage(status) { Content = new StreamContent(_handler.Stream) };
+            _handler.Responses.Add(new HttpResponseMessage(status) { Content = new StreamContent(_handler.Stream) });
         }
 
-        private void AssertRequest(int parser)
+        private void AssertRequest(int parser, int requestCount = 1, string expectedId = null)
         {
             Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
-            Assert.That(_handler.Requests, Is.EqualTo(1));
+            Assert.That(_handler.Requests, Is.EqualTo(requestCount));
+            Assert.That(_handler.Uri.GetLeftPart(UriPartial.Authority), Is.EqualTo(_origin));
             Assert.That(_handler.Uri.AbsolutePath, Is.EqualTo(new Uri(parser == 0 ? R4MEInfrastructureSettings.Avoidance : R4MEInfrastructureSettings.RouteHost).AbsolutePath));
             var query = HttpUtility.ParseQueryString(_handler.Uri.Query);
-            Assert.That(query[parser == 0 ? "territory_id" : "route_id"], Is.EqualTo(parser == 0 ? "fixture-zone" : "fixture-route"));
+            Assert.That(query[parser == 0 ? "territory_id" : "route_id"], Is.EqualTo(expectedId ?? (parser == 0 ? "fixture-zone" : "fixture-route")));
             Assert.That(query["api_key"], Is.Null);
             Assert.That(_handler.HasAuthorization, Is.False);
         }
@@ -215,7 +263,7 @@ namespace Route4MeSDKUnitTest.Tests
         private sealed class StreamHandler : HttpMessageHandler
         {
             public TrackingStream Stream { get; set; }
-            public HttpResponseMessage Response { get; set; }
+            public List<HttpResponseMessage> Responses { get; } = new List<HttpResponseMessage>();
             public bool FailSend { get; set; }
             public int Requests { get; private set; }
             public HttpMethod Method { get; private set; }
@@ -229,7 +277,7 @@ namespace Route4MeSDKUnitTest.Tests
                 Uri = request.RequestUri;
                 HasAuthorization = request.Headers.Authorization != null;
                 if (FailSend) throw new InvalidOperationException("fixture send failure");
-                return Task.FromResult(Response);
+                return Task.FromResult(Responses[Requests - 1]);
             }
         }
     }
