@@ -230,6 +230,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Route4MeSDKLibrary\Route4MeSDKLibrary.csproj" />
     <Compile Include="..\Route4MeSDKTest\Examples\TelematicsGateWayAPI\ListProductionConnectionsExample.cs" Link="Examples\Telematics\ListProductionConnectionsExample.cs" />
+    <Compile Include="..\Route4MeSDKTest\Examples\TelematicsGateWayAPI\RegisterTelematicsMemberExample.cs" Link="Examples\Telematics\RegisterTelematicsMemberExample.cs" />
   </ItemGroup>
 
   <ItemGroup>
