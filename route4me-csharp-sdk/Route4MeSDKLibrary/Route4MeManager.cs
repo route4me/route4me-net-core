@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 using fastJSON;
@@ -5154,6 +5155,9 @@ namespace Route4MeSDK
         /// <param name="jsonAddresses">The addresses, JSON formatted</param>
         /// <param name="errorString">out: Error as string</param>
         /// <returns>The uploadAddressesToTemporaryStorageResponse type object</returns>
+        /// <remarks>
+        /// Starts transport on the thread pool when the caller has a synchronization context or a custom task scheduler.
+        /// </remarks>
         public UploadAddressesToTemporaryStorageResponse UploadAddressesToTemporaryStorage(string jsonAddresses,
             out string errorString)
         {
@@ -5163,10 +5167,10 @@ namespace Route4MeSDK
             {
                 content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
-                var result = GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(request,
+                var result = RunGeocodingSynchronously(() => GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(request,
                     R4MEInfrastructureSettings.FastGeocoder,
                     HttpMethodType.Post,
-                    content, false, false).GetAwaiter().GetResult();
+                    content, false, false));
 
                 errorString = result.Item2;
 
@@ -5534,6 +5538,9 @@ namespace Route4MeSDK
         /// <param name="tempOptimizationProblemID">Temporary optimization problem ID with addresses</param>
         /// <param name="errorString">out: Error as string</param>
         /// <returns>If true, the addresses saved to the database</returns>
+        /// <remarks>
+        /// Starts transport on the thread pool when the caller has a synchronization context or a custom task scheduler.
+        /// </remarks>
         public bool SaveGeocodedAddressesToDatabase(string tempOptimizationProblemID, out string errorString)
         {
             var request = new GeocodingRequest();
@@ -5543,13 +5550,13 @@ namespace Route4MeSDK
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
             var result =
-                GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(
+                RunGeocodingSynchronously(() => GetJsonObjectFromAPIAsync<UploadAddressesToTemporaryStorageResponse>(
                     request,
                     R4MEInfrastructureSettings.SaveGeocodedAddresses,
                     HttpMethodType.Post,
                     content,
                     false,
-                    false).GetAwaiter().GetResult();
+                    false));
 
             errorString = result.Item2;
 
@@ -5579,6 +5586,14 @@ namespace Route4MeSDK
                     false).ConfigureAwait(false);
 
             return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
+        }
+
+        private static T RunGeocodingSynchronously<T>(Func<Task<T>> operation)
+        {
+            var task = SynchronizationContext.Current == null && TaskScheduler.Current == TaskScheduler.Default
+                ? operation()
+                : Task.Run(operation);
+            return task.GetAwaiter().GetResult();
         }
 
         #endregion
