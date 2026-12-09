@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- `RouteExportManagerV5.ExportRoute` and `ExportRouteAsync` return exported route file bytes. Callers can choose a format, include custom fields and select columns in order.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
