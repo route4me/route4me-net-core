@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- `FormattedDeviceHistoryManager` reads route device history as JSON, XML, CSV or TXT and returns the original file bytes. Callers can select a named time period or a custom Unix timestamp range.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
