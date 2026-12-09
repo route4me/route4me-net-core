@@ -3,6 +3,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+- `Route4MeManager.RegisterTelematicsMemberById` and `RegisterTelematicsMemberByIdAsync` register a member with bearer authentication. The new example reports whether the service returned a registration token.
 - `TelematicsConnectionListManagerV5.ListConnections` and `ListConnectionsAsync` list connections through the production V5 proxy. Both accept optional page and page-size parameters and return the service's connection records.
 
 ## [v8.14.1] - 2026-03-04
