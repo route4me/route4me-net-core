@@ -1,8 +1,15 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 using Route4MeSDK;
@@ -24,6 +31,119 @@ namespace Route4MeSDKLibrary.Managers
 
         public OrderManagerV5(string apiKey, ILogger logger) : base(apiKey, logger)
         {
+        }
+
+        private static readonly Lazy<HttpClient> OrderGroupProfileClient = new Lazy<HttpClient>(() =>
+            CreateOrderGroupProfileClient(new HttpClientHandler()));
+
+        /// <summary>Assigns an optimization profile to an existing group of orders.</summary>
+        /// <param name="groupId">The nonblank order group ID, preserved as a JSON string.</param>
+        /// <param name="optimizationProfileId">The nonblank profile ID, preserved as a JSON string.</param>
+        /// <param name="resultResponse">Null on HTTP success; otherwise the SDK error result.</param>
+        /// <returns>The complete decoded response text, including empty or non-JSON text, or null on failure.</returns>
+        /// <remarks>A successful HTTP response is not interpreted as an application-level assignment status. This operation does not retry or follow redirects.</remarks>
+        public string AssignOptimizationProfileToOrderGroup(string groupId, string optimizationProfileId,
+            out ResultResponse resultResponse)
+        {
+            Func<Task<Tuple<string, ResultResponse>>> operation =
+                () => AssignOptimizationProfileToOrderGroupAsync(groupId, optimizationProfileId);
+            var pending = SynchronizationContext.Current == null && TaskScheduler.Current == TaskScheduler.Default
+                ? operation()
+                : Task.Run(operation);
+            var result = pending.GetAwaiter().GetResult();
+            resultResponse = result.Item2;
+            return result.Item1;
+        }
+
+        /// <summary>Asynchronously assigns an optimization profile to an existing group of orders.</summary>
+        /// <param name="groupId">The nonblank order group ID, preserved as a JSON string.</param>
+        /// <param name="optimizationProfileId">The nonblank profile ID, preserved as a JSON string.</param>
+        /// <param name="cancellationToken">Cancels the request and response download.</param>
+        /// <returns>The complete decoded response text and a null error, or null text and an SDK error.</returns>
+        /// <remarks>Text decoding follows HttpContent charset/BOM handling. No response envelope or success flag is assumed. Requests use bearer authentication, never the credential query parameter.</remarks>
+        public async Task<Tuple<string, ResultResponse>> AssignOptimizationProfileToOrderGroupAsync(string groupId,
+            string optimizationProfileId, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(groupId) || string.IsNullOrWhiteSpace(optimizationProfileId))
+                    return OrderGroupProfileFailure("An order group ID and optimization profile ID are required.");
+                if (string.IsNullOrWhiteSpace(ApiKey))
+                    return OrderGroupProfileFailure("A Route4Me API key is required.");
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var body = new JObject
+                {
+                    ["group_id"] = groupId,
+                    ["optimization_profile_id"] = optimizationProfileId
+                };
+                var handlerFactory = Route4MeConfig.HttpMessageHandlerFactory;
+                // The default client is shared and has no credentials. A custom factory retains
+                // its documented per-client ownership without entering the SDK retry pipeline.
+                using (var customClient = handlerFactory == null ? null : CreateOrderGroupProfileClient(handlerFactory()))
+                using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+                using (var request = new HttpRequestMessage(HttpMethod.Post, R4MEInfrastructureSettingsV5.OrderGroupProfileAssignment))
+                {
+                    var timeout = Route4MeConfig.HttpTimeout;
+                    if (timeout != Timeout.InfiniteTimeSpan) deadline.CancelAfter(timeout);
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ApiKey);
+                    request.Headers.Accept.ParseAdd("application/json, */*;q=0.8");
+                    request.Content = new StringContent(body.ToString(Formatting.None), Encoding.UTF8, "application/json");
+
+                    // Buffered completion applies the deadline through the entire response body.
+                    using (var response = await (customClient ?? OrderGroupProfileClient.Value)
+                        .SendAsync(request, deadline.Token).ConfigureAwait(false))
+                    {
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            var code = (int)response.StatusCode;
+                            return OrderGroupProfileFailure("Order group profile assignment failed (HTTP " +
+                                code.ToString(CultureInfo.InvariantCulture) + ").", code);
+                        }
+                        var text = response.Content == null
+                            ? string.Empty
+                            : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        return Tuple.Create(text, (ResultResponse)null);
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return OrderGroupProfileFailure("Order group profile assignment was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return OrderGroupProfileFailure("Order group profile assignment failed.");
+            }
+        }
+
+        private static HttpClient CreateOrderGroupProfileClient(HttpMessageHandler handler)
+        {
+            try
+            {
+                var transport = handler;
+                while (transport is DelegatingHandler wrapper && wrapper.InnerHandler != null)
+                    transport = wrapper.InnerHandler;
+                // Includes SocketsHttpHandler while retaining the netstandard2.0 library target.
+                transport.GetType().GetProperty("AllowAutoRedirect")?.SetValue(transport, false);
+                transport.GetType().GetProperty("UseCookies")?.SetValue(transport, false);
+                return new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
+            }
+            catch
+            {
+                handler?.Dispose();
+                throw;
+            }
+        }
+
+        private static Tuple<string, ResultResponse> OrderGroupProfileFailure(string message, int code = 0)
+        {
+            return Tuple.Create((string)null, new ResultResponse
+            {
+                Status = false,
+                Code = code,
+                Messages = new Dictionary<string, string[]> { { "Error", new[] { message } } }
+            });
         }
 
         /// <summary>Reads order groups using the supplied date and numeric status filters.</summary>
