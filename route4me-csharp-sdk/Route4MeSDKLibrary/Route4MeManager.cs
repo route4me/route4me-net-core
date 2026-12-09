@@ -75,6 +75,38 @@ namespace Route4MeSDK
 
         #region Route4Me Shortcut Methods
 
+        #region Autocomplete
+
+        /// <summary>Reads address suggestions through the legacy autocomplete endpoint.</summary>
+        /// <param name="address">The address query, passed unchanged; null omits the query parameter.</param>
+        /// <param name="errorString">Existing SDK error text on failure; empty on success.</param>
+        /// <returns>Decoded response text, or null on request/read failure. No JSON shape is assumed.</returns>
+        /// <remarks>Uses existing V4 query authentication and raw-string decoding. Do not log unredacted response or error text.</remarks>
+        public string AutocompleteAddress(string address, out string errorString)
+        {
+            return GetJsonObjectFromAPI<string>(CreateAutocompleteParameters(address), R4MEInfrastructureSettings.Autocomplete,
+                HttpMethodType.Get, true, false, out errorString);
+        }
+
+        /// <summary>Reads address suggestions asynchronously through the legacy autocomplete endpoint.</summary>
+        /// <param name="address">The address query, passed unchanged; null omits the query parameter.</param>
+        /// <returns>A tuple containing decoded response text and existing SDK error text. No JSON shape is assumed.</returns>
+        /// <remarks>Do not log the response or error text without reviewing it for personal data and credentials.</remarks>
+        public Task<Tuple<string, string>> AutocompleteAddressAsync(string address)
+        {
+            return GetJsonObjectFromAPIAsync<string>(CreateAutocompleteParameters(address), R4MEInfrastructureSettings.Autocomplete,
+                HttpMethodType.Get, true);
+        }
+
+        private static GenericParameters CreateAutocompleteParameters(string address)
+        {
+            var parameters = new GenericParameters();
+            if (address != null) parameters.ParametersCollection.Add("address", address);
+            return parameters;
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
