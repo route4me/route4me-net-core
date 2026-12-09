@@ -229,6 +229,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Route4MeSDKLibrary\Route4MeSDKLibrary.csproj" />
+    <Compile Include="..\Route4MeSDKTest\Examples\Tracking\FormattedDeviceHistoryExample.cs" Link="Examples\FormattedDeviceHistoryExample.cs" />
   </ItemGroup>
 
   <ItemGroup>
