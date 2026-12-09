@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -1882,6 +1883,35 @@ namespace Route4MeSDK
         #endregion
 
         #region Users
+
+        /// <summary>Reads a page of users associated with the member account.</summary>
+        /// <param name="limit">Maximum number of users requested.</param>
+        /// <param name="offset">Number of users to skip.</param>
+        /// <param name="errorString">The legacy request or stream read error, if any.</param>
+        /// <returns>The decoded response text, normally a JSON array, or null on a request error.</returns>
+        public string GetMemberUsers(int limit, int offset, out string errorString)
+        {
+            return GetJsonObjectFromAPI<string>(MemberUsersPage(limit, offset),
+                R4MEInfrastructureSettings.MemberUsers, HttpMethodType.Get, true, false, out errorString);
+        }
+
+        /// <summary>Asynchronously reads a page of users associated with the member account.</summary>
+        /// <param name="limit">Maximum number of users requested.</param>
+        /// <param name="offset">Number of users to skip.</param>
+        /// <returns>The decoded response text, normally a JSON array, and the legacy error string, if any.</returns>
+        public Task<Tuple<string, string>> GetMemberUsersAsync(int limit, int offset)
+        {
+            return GetJsonObjectFromAPIAsync<string>(MemberUsersPage(limit, offset),
+                R4MEInfrastructureSettings.MemberUsers, HttpMethodType.Get, true);
+        }
+
+        private static GenericParameters MemberUsersPage(int limit, int offset)
+        {
+            var page = new GenericParameters();
+            page.ParametersCollection.Add("limit", limit.ToString(CultureInfo.InvariantCulture));
+            page.ParametersCollection.Add("offset", offset.ToString(CultureInfo.InvariantCulture));
+            return page;
+        }
 
         /// <summary>
         ///     Returns the object containing array of the user objects (deprecated)
