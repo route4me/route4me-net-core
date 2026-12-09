@@ -83,5 +83,11 @@
     "fixture": "Route4MeSDKUnitTest.Tests.V5GetResponseDisposalTests",
     "expected": 25,
     "pendingPR": 359
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
+    "source": "Tests/TelematicsMemberRegistrationTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.TelematicsMemberRegistrationTests",
+    "expected": 20
   }
 ]
