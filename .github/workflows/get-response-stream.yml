@@ -50,3 +50,20 @@ jobs:
             $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
             if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
           }
+
+  response-stream-quality:
+    name: Offline legacy GET quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build the solution
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
