@@ -190,6 +190,95 @@ namespace Route4MeSDKUnitTest.Tests
             }
         }
 
+        public enum Caller
+        {
+            ContextFree,
+            SynchronizationContext,
+            CustomScheduler
+        }
+
+        [TestCase(Caller.ContextFree, false, false, TestName = "RouteGet_ContextFree")]
+        [TestCase(Caller.SynchronizationContext, false, false, TestName = "RouteGet_Context")]
+        [TestCase(Caller.CustomScheduler, true, false, TestName = "OptimizationGet_Scheduler")]
+        [TestCase(Caller.ContextFree, true, false, TestName = "OptimizationGet_ContextFree")]
+        [TestCase(Caller.SynchronizationContext, false, true, TestName = "RouteGet_ContextFailure")]
+        public async Task SynchronousGetLetsAYieldingHandlerFinish(Caller caller, bool optimization, bool fail)
+        {
+            SetBody(optimization ? "{\"optimization_problem_id\":\"fixture-id\"}" : "{\"route_id\":\"fixture-id\"}");
+            var context = new ForwardingContext();
+            var ambient = new AsyncLocal<string>();
+            var callerThread = 0;
+            var handlerThread = 0;
+            SynchronizationContext handlerContext = null;
+            TaskScheduler handlerScheduler = null;
+            string handlerAmbient = null;
+            _handler.OnResponse = async response =>
+            {
+                handlerThread = Thread.CurrentThread.ManagedThreadId;
+                handlerContext = SynchronizationContext.Current;
+                handlerScheduler = TaskScheduler.Current;
+                await Task.Yield();
+                handlerAmbient = ambient.Value;
+                if (fail) throw new InvalidOperationException("yielding handler failed");
+                return response;
+            };
+
+            // A second worker lets a regressed scheduler-bound continuation finish and fail the assertion.
+            var schedulers = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, 2);
+            var scheduler = caller == Caller.CustomScheduler ? schedulers.ConcurrentScheduler : TaskScheduler.Default;
+            string error = null;
+            string id = null;
+            try
+            {
+                var request = Task.Factory.StartNew(() =>
+                {
+                    var previous = SynchronizationContext.Current;
+                    SynchronizationContext.SetSynchronizationContext(caller == Caller.SynchronizationContext ? context : null);
+                    try
+                    {
+                        callerThread = Thread.CurrentThread.ManagedThreadId;
+                        ambient.Value = "request-scope";
+                        id = optimization
+                            ? _manager.GetOptimization(new OptimizationParameters(), out error)?.OptimizationProblemId
+                            : _manager.GetRoute(new RouteParametersQuery { RouteId = "fixture-id" }, out error)?.RouteId;
+                    }
+                    finally
+                    {
+                        SynchronizationContext.SetSynchronizationContext(previous);
+                    }
+                }, CancellationToken.None, TaskCreationOptions.DenyChildAttach, scheduler);
+                Assert.That(await Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(10))), Is.SameAs(request));
+                await request;
+            }
+            finally
+            {
+                schedulers.Complete();
+            }
+
+            Assert.That(id, Is.EqualTo(fail ? null : "fixture-id"));
+            if (fail) Assert.That(error, Does.Contain("yielding handler failed"));
+            else Assert.That(error, Is.Empty);
+            Assert.That(_handler.Requests, Is.EqualTo(1));
+            Assert.That(_handler.Method, Is.EqualTo(HttpMethod.Get));
+            Assert.That(_handler.Stream.IsDisposed, Is.EqualTo(!fail));
+            Assert.That(handlerAmbient, Is.EqualTo("request-scope"));
+            Assert.That(context.Posts, Is.Zero);
+            Assert.That(handlerContext, Is.Null);
+            Assert.That(handlerScheduler, Is.SameAs(TaskScheduler.Default));
+            if (caller == Caller.ContextFree) Assert.That(handlerThread, Is.EqualTo(callerThread));
+        }
+
+        private sealed class ForwardingContext : SynchronizationContext
+        {
+            public int Posts;
+
+            public override void Post(SendOrPostCallback callback, object state)
+            {
+                Interlocked.Increment(ref Posts);
+                base.Post(callback, state);
+            }
+        }
+
         private object ReadTyped(int parser, out string error)
         {
             return parser == 0
@@ -265,6 +354,7 @@ namespace Route4MeSDKUnitTest.Tests
             public TrackingStream Stream { get; set; }
             public List<HttpResponseMessage> Responses { get; } = new List<HttpResponseMessage>();
             public bool FailSend { get; set; }
+            public Func<HttpResponseMessage, Task<HttpResponseMessage>> OnResponse { get; set; }
             public int Requests { get; private set; }
             public HttpMethod Method { get; private set; }
             public Uri Uri { get; private set; }
@@ -277,7 +367,8 @@ namespace Route4MeSDKUnitTest.Tests
                 Uri = request.RequestUri;
                 HasAuthorization = request.Headers.Authorization != null;
                 if (FailSend) throw new InvalidOperationException("fixture send failure");
-                return Task.FromResult(Responses[Requests - 1]);
+                var response = Responses[Requests - 1];
+                return OnResponse == null ? Task.FromResult(response) : OnResponse(response);
             }
         }
     }
