@@ -82,7 +82,7 @@ namespace Route4MeSDKUnitTest.Tests
                 if (rejected)
                 {
                     Assert.That(result.Item1, Is.Null);
-                    Assert.That(result.Item2, Is.EqualTo("fixture rejection; Request content: " + Environment.NewLine + RequestContent.Body));
+                    Assert.That(result.Item2, Is.EqualTo($"fixture rejection; Request content: {Environment.NewLine} {RequestContent.Body}"));
                     content.Serializer.AssertStart(caller, callerThread);
                 }
                 else
