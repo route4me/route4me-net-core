@@ -1,6 +1,10 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Fixed
+- Synchronous V5 GET requests start yielding custom HTTP handlers outside the caller's synchronization context or nondefault task scheduler. The context-free fast path, retry callbacks, response ownership and existing error mapping are preserved.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification
