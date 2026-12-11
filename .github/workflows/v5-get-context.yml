@@ -1,0 +1,78 @@
+name: Offline V5 GET context checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v5-get-context.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeConfig.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Resilience/HttpResiliencePolicy.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/InMemorySdkTransport.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/V5GetSynchronizationContextTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/V5GetResponseDisposalTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  v5-get-context:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify public V5 GET context and inherited response ownership offline
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~V5GetSynchronizationContextTests|FullyQualifiedName~V5GetResponseDisposalTests' --logger 'trx;LogFileName=v5-get-context.trx' --results-directory TestResults
+          $testExit = $LASTEXITCODE
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/v5-get-context.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'SynchronousGetDoesNotPostToCallerContext',
+            'SynchronousGetDoesNotQueueOnCallerScheduler',
+            'ContextFreeSynchronousGetStartsOnCallerThread',
+            'AsynchronousControlStillObservesYieldingCallerContext',
+            'ImmediateCompletionKeepsSuccessfulResult',
+            'SynchronousFailureKeepsExistingErrorMapping(Rejected)',
+            'SynchronousFailureKeepsExistingErrorMapping(Malformed)',
+            'SynchronousFailureKeepsExistingErrorMapping(TransportFailure)',
+            'SynchronousFailureKeepsExistingErrorMapping(Canceled)',
+            'RetryKeepsCallbackOnCallerContextAndFinalResponseOwnership'
+          )
+          $passed = @($tests | Where-Object outcome -eq 'Passed').Count
+          $failed = @($tests | Where-Object outcome -eq 'Failed').Count
+          "V5 GET context and ownership: $passed passed, $failed failed, $($tests.Count) total." >> $env:GITHUB_STEP_SUMMARY
+          if ($tests.Count -ne 35) { throw 'Expected 10 context cases plus all 25 inherited ownership cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object testName -eq $name).Count -ne 1) { throw "Expected $name exactly once." }
+          }
+          if ($testExit -ne 0) { exit $testExit }
+          if ($passed -ne 35) { throw 'Expected every case to pass with none skipped.' }
+      - name: Preserve hosted test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v5-get-context-results
+          path: TestResults/*.trx
+
+  v5-get-context-quality:
+    name: Offline V5 GET context quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
