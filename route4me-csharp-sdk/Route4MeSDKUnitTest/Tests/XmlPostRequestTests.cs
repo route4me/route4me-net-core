@@ -99,11 +99,30 @@ namespace Route4MeSDKUnitTest.Tests
             return AssertPublicGeocodingPost(true);
         }
 
-        private static async Task AssertPublicGeocodingPost(bool asynchronous)
+        [TestCase(false, TestName = "SyncGeocodingPreservesRawJson")]
+        [TestCase(true, TestName = "AsyncGeocodingPreservesRawJson")]
+        public Task GeocodingPreservesRawJson(bool asynchronous)
+        {
+            const string json = "{ \"addresses\" : [ \"fixture\" ] }\n";
+            return AssertPublicGeocoding(asynchronous, "json", json);
+        }
+
+        private static Task AssertPublicGeocodingPost(bool asynchronous)
+        {
+            const string xml = "<response><address>fixture</address></response>";
+            return AssertPublicGeocoding(asynchronous, "xml", xml, handler =>
+            {
+                Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
+                Assert.That(handler.RequestBody, Is.EqualTo("{}"), "Geocoding parameters remain in the query string.");
+                AssertDisposedResponse(handler);
+            });
+        }
+
+        private static async Task AssertPublicGeocoding(bool asynchronous, string exportFormat, string responseBody,
+            Action<PostResponseHandler> assertTransport = null)
         {
             const string addresses = "10 Main St & First Ave|20 River Rd + Suite #2";
-            const string responseBody = "<response><address>fixture</address></response>";
-            var parameters = new GeocodingParameters { Addresses = addresses, ExportFormat = "xml" };
+            var parameters = new GeocodingParameters { Addresses = addresses, ExportFormat = exportFormat };
             var handler = new PostResponseHandler(HttpStatusCode.OK, responseBody);
             var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
 
@@ -136,17 +155,15 @@ namespace Route4MeSDKUnitTest.Tests
                 }
 
                 Assert.That(handler.RequestCount, Is.EqualTo(1));
-                Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
                 Assert.That(handler.RequestUri.GetLeftPart(UriPartial.Path), Is.EqualTo(R4MEInfrastructureSettings.Geocoder));
                 var query = HttpUtility.ParseQueryString(handler.RequestUri.Query);
                 Assert.That(query["addresses"], Is.EqualTo(addresses));
-                Assert.That(query["format"], Is.EqualTo("xml"));
+                Assert.That(query["format"], Is.EqualTo(exportFormat));
                 Assert.That(parameters.Addresses, Is.EqualTo(addresses));
-                Assert.That(parameters.ExportFormat, Is.EqualTo("xml"));
-                Assert.That(handler.RequestBody, Is.EqualTo("{}"), "Geocoding parameters remain in the query string.");
+                Assert.That(parameters.ExportFormat, Is.EqualTo(exportFormat));
                 Assert.That(result.Item1, Is.EqualTo(responseBody));
                 Assert.That(result.Item2, Is.Empty);
-                AssertDisposedResponse(handler);
+                assertTransport?.Invoke(handler);
             }
             finally
             {
