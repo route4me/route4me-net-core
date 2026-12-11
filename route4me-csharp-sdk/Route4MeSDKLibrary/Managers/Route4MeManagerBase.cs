@@ -457,7 +457,10 @@ namespace Route4MeSDKLibrary.Managers
                                 using (var httpResponse = HttpResiliencePolicy.GetSyncPolicy()
                                     .Execute(() =>
                                     {
-                                        var task = httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery);
+                                        // Keep policy callbacks on the caller while isolating yielding handlers.
+                                        var task = SynchronizationContext.Current == null && TaskScheduler.Current == TaskScheduler.Default
+                                            ? httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery)
+                                            : Task.Run(() => httpClientHolder.HttpClient.GetAsync(uri.PathAndQuery));
                                         task.Wait();
                                         return task.Result;
                                     }))
