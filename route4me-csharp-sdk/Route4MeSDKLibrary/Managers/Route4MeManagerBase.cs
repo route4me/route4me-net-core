@@ -505,12 +505,12 @@ namespace Route4MeSDKLibrary.Managers
                                         Task<HttpResponseMessage> task;
                                         if (isPut)
                                         {
-                                            task = httpClientHolder.HttpClient.PutAsync(uri.PathAndQuery, content);
+                                            task = SyncHttpOperation.Start(() => httpClientHolder.HttpClient.PutAsync(uri.PathAndQuery, content));
                                         }
                                         else if (isPatch)
                                         {
                                             //content.Headers.ContentType = new MediaTypeHeaderValue("application/json-patch+json");
-                                            task = httpClientHolder.HttpClient.PatchAsync(uri.PathAndQuery, content);
+                                            task = SyncHttpOperation.Start(() => httpClientHolder.HttpClient.PatchAsync(uri.PathAndQuery, content));
                                         }
                                         else if (isDelete)
                                         {
@@ -520,11 +520,11 @@ namespace Route4MeSDKLibrary.Managers
                                                 Method = HttpMethod.Delete,
                                                 RequestUri = new Uri(uri.PathAndQuery, UriKind.Relative)
                                             };
-                                            task = httpClientHolder.HttpClient.SendAsync(request);
+                                            task = SyncHttpOperation.Start(() => httpClientHolder.HttpClient.SendAsync(request));
                                         }
                                         else
                                         {
-                                            task = httpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content);
+                                            task = SyncHttpOperation.Start(() => httpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content));
                                         }
 
                                         task.Wait();
