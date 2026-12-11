@@ -6779,7 +6779,11 @@ namespace Route4MeSDK
                     {
                         case HttpMethodType.Get:
                             {
-                                var response = acquireHttpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
+                                var client = acquireHttpClientHolder.HttpClient;
+                                // A yielding handler must be able to resume while the caller waits.
+                                var response = SynchronizationContext.Current == null && TaskScheduler.Current == TaskScheduler.Default
+                                    ? client.GetStreamAsync(uri.PathAndQuery)
+                                    : Task.Run(() => client.GetStreamAsync(uri.PathAndQuery));
                                 response.Wait();
 
                                 using (var stream = response.Result)
