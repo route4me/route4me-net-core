@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 using Polly;
 
+using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 
 using Route4MeSDKLibrary;
