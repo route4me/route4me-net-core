@@ -138,6 +138,7 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That(_context, Is.Null);
                 Assert.That(_scheduler, Is.SameAs(TaskScheduler.Default));
                 if (caller == Caller.Default) Assert.That(_thread, Is.EqualTo(callerThread));
+                else Assert.That(_thread, Is.Not.EqualTo(callerThread));
             }
         }
 

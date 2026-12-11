@@ -6810,11 +6810,12 @@ namespace Route4MeSDK
                                     content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
                                 }
 
+                                var client = acquireHttpClientHolder.HttpClient;
                                 Task<HttpResponseMessage> response;
 
                                 if (isPut)
                                 {
-                                    response = acquireHttpClientHolder.HttpClient.PutAsync(uri.PathAndQuery, content);
+                                    response = SyncHttpOperation.Start(() => client.PutAsync(uri.PathAndQuery, content));
                                 }
                                 else if (isDelete)
                                 {
@@ -6824,11 +6825,11 @@ namespace Route4MeSDK
                                         Method = HttpMethod.Delete,
                                         RequestUri = new Uri(uri.PathAndQuery, UriKind.Relative)
                                     };
-                                    response = acquireHttpClientHolder.HttpClient.SendAsync(request);
+                                    response = SyncHttpOperation.Start(() => client.SendAsync(request));
                                 }
                                 else
                                 {
-                                    response = acquireHttpClientHolder.HttpClient.PostAsync(uri.PathAndQuery, content);
+                                    response = SyncHttpOperation.Start(() => client.PostAsync(uri.PathAndQuery, content));
                                 }
 
                                 // Wait for response
@@ -6839,7 +6840,7 @@ namespace Route4MeSDK
                                     response.Result.IsSuccessStatusCode &&
                                     response.Result.StatusCode == HttpStatusCode.OK)
                                 {
-                                    var streamTask = response.Result.Content.ReadAsStreamAsync();
+                                    var streamTask = SyncHttpOperation.Start(response.Result.Content.ReadAsStreamAsync);
                                     streamTask.Wait();
 
                                     if (streamTask.IsCompleted)
@@ -6866,24 +6867,24 @@ namespace Route4MeSDK
 
                                         if (response.Result.Content is StreamContent)
                                         {
-                                            var streamTask = ((StreamContent)response.Result.Content).ReadAsStreamAsync();
+                                            var streamTask = SyncHttpOperation.Start(((StreamContent)response.Result.Content).ReadAsStreamAsync);
                                             streamTask.Wait();
 
                                             errorResponse = streamTask.Result.ReadObject<ErrorResponse>();
                                         }
                                         else if (response.Result.Content.GetType().ToString().ToLower().Contains("httpconnectionresponsecontent"))
                                         {
-                                            var content2 = response.Result.Content;
+                                            var stream = SyncHttpOperation.Start(response.Result.Content.ReadAsStreamAsync).Result;
 
                                             if (isString)
                                             {
-                                                result = content2.ReadAsStreamAsync().Result.ReadString() as T;
+                                                result = stream.ReadString() as T;
                                             }
                                             else
                                             {
                                                 result = parseWithNewtonJson
-                                                    ? content2.ReadAsStreamAsync().Result.ReadObjectNew<T>()
-                                                    : content2.ReadAsStreamAsync().Result.ReadObject<T>();
+                                                    ? stream.ReadObjectNew<T>()
+                                                    : stream.ReadObject<T>();
                                             }
                                         }
                                         else
@@ -6903,8 +6904,10 @@ namespace Route4MeSDK
                                                 Errors = new List<string> { response.Result.ReasonPhrase }
                                             };
 
-                                            var reqMessage = response.Result?.RequestMessage?.Content?.ReadAsStringAsync()
-                                                .Result ?? "";
+                                            var requestContent = response.Result?.RequestMessage?.Content;
+                                            var reqMessage = requestContent == null
+                                                ? ""
+                                                : SyncHttpOperation.Start(requestContent.ReadAsStringAsync).Result ?? "";
 
                                             if (reqMessage != "")
                                                 errorResponse.Errors.Add(
@@ -6929,7 +6932,7 @@ namespace Route4MeSDK
                                     {
                                         if (response.Result != null)
                                         {
-                                            var responseStream = response.Result.Content.ReadAsStringAsync();
+                                            var responseStream = SyncHttpOperation.Start(response.Result.Content.ReadAsStringAsync);
                                             responseStream.Wait();
                                             var responseString = responseStream.Result;
                                             if (responseString != null)
