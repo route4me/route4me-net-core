@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Verify immediate and disabled timers
+      - name: Verify immediate, positive and disabled timers
         shell: pwsh
         run: |
           $fixture = 'Route4MeSDKUnitTest.Tests.SequentialTimerTests'
@@ -27,7 +27,9 @@ jobs:
           dotnet test $project --configuration Release --filter "FullyQualifiedName~$fixture" --logger "trx;LogFileName=timer.trx" --results-directory TestResults
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$report = Get-Content -Raw -LiteralPath TestResults/timer.trx
-          foreach ($name in 'ImmediateTimerRepeatsWithoutOverlappingItsCallback', 'InfiniteTimeoutLeavesTheTimerUnarmed') {
-            $passed = @($report.TestRun.Results.UnitTestResult | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' })
+          $tests = @($report.TestRun.Results.UnitTestResult)
+          if ($tests.Count -ne 3) { throw 'Expected exactly three timer regression cases.' }
+          foreach ($name in 'ImmediateTimerRepeatsWithoutOverlappingItsCallback', 'ShortPositiveTimerRearmsWithoutOverlappingItsCallback', 'InfiniteTimeoutLeavesTheTimerUnarmed') {
+            $passed = @($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' })
             if ($passed.Count -ne 1) { throw "Expected a passing result for $name." }
           }
