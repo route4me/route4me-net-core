@@ -90,7 +90,7 @@ namespace Route4MeSDKUnitTest.Tests
                     Assert.That(result.Item1.TerritoryId, Is.EqualTo("fixture-zone"));
                     Assert.That(result.Item2, Is.Empty);
                 }
-                handler.Send.AssertStart(caller, callerThread);
+                handler.Transport.AssertStart(caller, callerThread);
                 Assert.That(context.Posts, Is.Zero);
                 Assert.That(callerRestored, Is.True);
                 Assert.That(await content.ReadAsStringAsync(), Is.EqualTo(RequestContent.Body));
@@ -145,14 +145,14 @@ namespace Route4MeSDKUnitTest.Tests
         private sealed class WriteHandler : HttpMessageHandler
         {
             private readonly bool _rejected;
-            public StartProbe Send { get; }
+            public StartProbe Transport { get; }
             public int Calls { get; private set; }
             public HttpMethod Method { get; private set; }
             public HttpContent RequestContent { get; private set; }
 
             public WriteHandler(AsyncLocal<string> ambient, bool rejected)
             {
-                Send = new StartProbe(ambient);
+                Transport = new StartProbe(ambient);
                 _rejected = rejected;
             }
 
@@ -161,7 +161,7 @@ namespace Route4MeSDKUnitTest.Tests
                 Calls++;
                 Method = request.Method;
                 RequestContent = request.Content;
-                await Send.Yield().ConfigureAwait(false);
+                await Transport.Yield().ConfigureAwait(false);
                 // Leave request content unread so the malformed-error fallback starts its own asynchronous read.
                 var json = _rejected ? "{" : "{\"territory_id\":\"fixture-zone\"}";
                 return new HttpResponseMessage(_rejected ? HttpStatusCode.BadRequest : HttpStatusCode.OK)
