@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/legacy-write-context.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/SyncHttpOperation.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/LegacyWriteContextTests.cs'
 
 permissions:
