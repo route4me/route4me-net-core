@@ -6636,7 +6636,10 @@ namespace Route4MeSDK
                                 {
                                     if (isString)
                                     {
-                                        result = response.ReadString() as T;
+                                        using (var reader = new StreamReader(response))
+                                        {
+                                            result = await reader.ReadToEndAsync().ConfigureAwait(false) as T;
+                                        }
                                     }
                                     else
                                     {
