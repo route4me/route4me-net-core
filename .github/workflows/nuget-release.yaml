@@ -14,7 +14,14 @@ on:
         type: string
 
 jobs:
+  security:
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/sdk-security.yml
+
   build-and-publish:
+    needs: security
     name: Build and Publish NuGet Package
     runs-on: ubuntu-latest
     permissions:
