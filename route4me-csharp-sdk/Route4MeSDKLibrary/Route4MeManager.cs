@@ -6999,11 +6999,11 @@ namespace Route4MeSDK
                                 using (var generatedContent = httpContent == null
                                     ? new StringContent(R4MeUtils.SerializeObjectToJson(optimizationParameters))
                                     : null)
-                                using (var response = httpClientHolder.HttpClient
-                                    .PostAsync(uri.PathAndQuery, httpContent ?? generatedContent).GetAwaiter().GetResult())
+                                using (var response = SyncHttpOperation.Start(() => httpClientHolder.HttpClient
+                                    .PostAsync(uri.PathAndQuery, httpContent ?? generatedContent)).GetAwaiter().GetResult())
                                 {
                                     response.EnsureSuccessStatusCode();
-                                    using (var stream = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
+                                    using (var stream = SyncHttpOperation.Start(response.Content.ReadAsStreamAsync).GetAwaiter().GetResult())
                                     {
                                         result = isString ? stream.ReadString() : stream.ReadObject<string>();
                                     }
