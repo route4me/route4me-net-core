@@ -37,4 +37,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           [xml]$run = Get-Content -Raw -LiteralPath TestResults/member-users.trx
           $counts = $run.TestRun.ResultSummary.Counters
-          if ([int]$counts.total -ne 22 -or $counts.passed -ne $counts.total) { throw 'Member user cases are missing or did not pass.' }
+          $tests = @($run.TestRun.Results.UnitTestResult)
+          $names = @($tests.testName | Sort-Object -Unique)
+          if ([int]$counts.total -ne 28 -or [int]$counts.passed -ne 28 -or $tests.Count -ne 28 -or $names.Count -ne 28) {
+            throw 'Expected all 28 distinct member user cases to pass.'
+          }

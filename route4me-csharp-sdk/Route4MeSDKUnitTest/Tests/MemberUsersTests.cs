@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Web;
@@ -89,6 +91,54 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(result.Item2, Is.Empty);
             Assert.That(result.Item1, Is.EqualTo(Users));
             AssertPageRequest(limit, offset);
+        }
+
+        [TestCase(65001, false, TestName = "MemberUsers_Body_utf8_bom")]
+        [TestCase(1200, false, TestName = "MemberUsers_Body_utf16_le")]
+        [TestCase(1201, false, TestName = "MemberUsers_Body_utf16_be")]
+        [TestCase(12000, false, TestName = "MemberUsers_Body_utf32_le")]
+        [TestCase(12001, false, TestName = "MemberUsers_Body_utf32_be")]
+        [TestCase(65001, true, TestName = "MemberUsers_Body_read_failure")]
+        public async Task AsynchronousListingAwaitsAndClosesItsBody(int codePage, bool failAfterFirstChunk)
+        {
+            var encoding = Encoding.GetEncoding(codePage);
+            var bytes = encoding.GetPreamble().Concat(encoding.GetBytes(Users)).ToArray();
+            var stream = new DelayedBodyStream(bytes, failAfterFirstChunk);
+            _handler.BodyStream = stream;
+
+            // Observe the task returned by the public method separately from completion of its body read.
+            var invocation = Task.Factory.StartNew(() => new Route4MeManager(Key).GetMemberUsersAsync(2, 9),
+                CancellationToken.None, TaskCreationOptions.DenyChildAttach, TaskScheduler.Default);
+            var operation = invocation.Unwrap();
+            Tuple<string, string> result;
+            try
+            {
+                var deadline = Task.Delay(TimeSpan.FromSeconds(10));
+                Assert.That(await Task.WhenAny(stream.Started.Task, operation, deadline), Is.SameAs(stream.Started.Task));
+                Assert.That(await Task.WhenAny(invocation, deadline), Is.SameAs(invocation));
+                Assert.That(operation.IsCompleted, Is.False);
+                Assert.That(stream.IsDisposed, Is.False);
+            }
+            finally
+            {
+                stream.Release.TrySetResult(true);
+                result = await operation.WaitAsync(TimeSpan.FromSeconds(10));
+            }
+
+            Assert.That(stream.SyncReads, Is.Zero);
+            Assert.That(stream.AsyncReads, Is.GreaterThan(1));
+            Assert.That(stream.IsDisposed, Is.True);
+            AssertPageRequest(2, 9);
+            if (failAfterFirstChunk)
+            {
+                Assert.That(result.Item1, Is.Null);
+                Assert.That(result.Item2, Is.EqualTo("fixture body read failed"));
+            }
+            else
+            {
+                Assert.That(result.Item1, Is.EqualTo(Users));
+                Assert.That(result.Item2, Is.Empty);
+            }
         }
 
         [TestCase(false, "[]", TestName = "MemberUsers_Shape_sync_empty_array")]
@@ -221,9 +271,66 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(HttpUtility.ParseQueryString(_handler.Uri.Query).GetValues("api_key"), Is.EqualTo(new[] { Key }));
         }
 
+        private sealed class DelayedBodyStream : Stream
+        {
+            private readonly MemoryStream _source;
+            private readonly bool _failAfterFirstChunk;
+
+            public DelayedBodyStream(byte[] bytes, bool failAfterFirstChunk)
+            {
+                _source = new MemoryStream(bytes);
+                _failAfterFirstChunk = failAfterFirstChunk;
+            }
+
+            public TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public TaskCompletionSource<bool> Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            public int SyncReads { get; private set; }
+            public int AsyncReads { get; private set; }
+            public bool IsDisposed { get; private set; }
+            public override bool CanRead => !IsDisposed;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                SyncReads++;
+                throw new IOException("fixture does not support synchronous reads");
+            }
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token)
+                => ReadAsync(buffer.AsMemory(offset, count), token).AsTask();
+
+            public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+            {
+                AsyncReads++;
+                Started.TrySetResult(true);
+                await Release.Task.ConfigureAwait(false);
+                if (_failAfterFirstChunk && _source.Position != 0) throw new IOException("fixture body read failed");
+                return await _source.ReadAsync(buffer.Slice(0, Math.Min(17, buffer.Length)), token).ConfigureAwait(false);
+            }
+
+            public override void Flush() => throw new NotSupportedException();
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            protected override void Dispose(bool disposing)
+            {
+                if (disposing)
+                {
+                    IsDisposed = true;
+                    _source.Dispose();
+                }
+                base.Dispose(disposing);
+            }
+        }
+
         private sealed class MemberUsersHandler : HttpMessageHandler
         {
             public string Body { get; set; } = "[]";
+            public Stream BodyStream { get; set; }
             public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
             public int Requests { get; private set; }
             public HttpMethod Method { get; private set; }
@@ -239,7 +346,10 @@ namespace Route4MeSDKUnitTest.Tests
                 Uri = request.RequestUri;
                 HasContent = request.Content != null;
                 HasAuthorization = request.Headers.Authorization != null;
-                Response = new HttpResponseMessage(Status) { Content = new StringContent(Body) };
+                Response = new HttpResponseMessage(Status)
+                {
+                    Content = BodyStream == null ? new StringContent(Body) : new StreamContent(BodyStream)
+                };
                 return Task.FromResult(Response);
             }
         }
