@@ -107,23 +107,117 @@ namespace Route4MeSDKUnitTest.Tests
             return AssertPublicGeocoding(asynchronous, "json", json);
         }
 
+        public enum Caller
+        {
+            Default,
+            Context,
+            Scheduler
+        }
+
+        [TestCase(Caller.Default, false, false, TestName = "DefaultGeocodingHandler")]
+        [TestCase(Caller.Context, false, false, TestName = "ContextGeocodingHandler")]
+        [TestCase(Caller.Scheduler, false, false, TestName = "SchedulerGeocodingHandler")]
+        [TestCase(Caller.Default, true, false, TestName = "DefaultGeocodingBuffer")]
+        [TestCase(Caller.Context, true, false, TestName = "ContextGeocodingBuffer")]
+        [TestCase(Caller.Scheduler, true, false, TestName = "SchedulerGeocodingBuffer")]
+        [TestCase(Caller.Context, false, true, TestName = "ContextGeocodingHttpError")]
+        [TestCase(Caller.Scheduler, true, true, TestName = "SchedulerGeocodingHttpError")]
+        public async Task GeocodingLetsTransportComplete(Caller caller, bool yieldDuringBuffering, bool rejected)
+        {
+            const string xml = "<response>fixture</response>";
+            var ambient = new AsyncLocal<string>();
+            var context = new ForwardingContext();
+            var callerThread = 0;
+            var startThread = 0;
+            var yielded = 0;
+            string afterYield = null;
+            SynchronizationContext startContext = null;
+            TaskScheduler startScheduler = null;
+            async Task YieldOnce()
+            {
+                yielded++;
+                startThread = Thread.CurrentThread.ManagedThreadId;
+                startContext = SynchronizationContext.Current;
+                startScheduler = TaskScheduler.Current;
+                await Task.Yield();
+                afterYield = ambient.Value;
+            }
+
+            var handler = new PostResponseHandler(rejected ? HttpStatusCode.BadGateway : HttpStatusCode.OK, xml);
+            if (yieldDuringBuffering) handler.ResponseContent.BeforeCopy = YieldOnce;
+            else handler.BeforeSend = YieldOnce;
+
+            // Both the forwarding context and the second scheduler worker let a regression finish and report capture.
+            var schedulers = new ConcurrentExclusiveSchedulerPair(TaskScheduler.Default, 2);
+            var scheduler = caller == Caller.Scheduler ? schedulers.ConcurrentScheduler : TaskScheduler.Default;
+            try
+            {
+                var operation = Task.Factory.StartNew(() =>
+                {
+                    var previous = SynchronizationContext.Current;
+                    var expected = caller == Caller.Context ? context : null;
+                    SynchronizationContext.SetSynchronizationContext(expected);
+                    try
+                    {
+                        callerThread = Thread.CurrentThread.ManagedThreadId;
+                        ambient.Value = "geocoding request";
+                        AssertPublicGeocoding(false, "xml", xml, AssertPublicPostTransport, handler).GetAwaiter().GetResult();
+                        Assert.That(SynchronizationContext.Current, Is.SameAs(expected));
+                        Assert.That(TaskScheduler.Current, Is.SameAs(scheduler));
+                    }
+                    finally
+                    {
+                        SynchronizationContext.SetSynchronizationContext(previous);
+                    }
+                }, CancellationToken.None, TaskCreationOptions.DenyChildAttach, scheduler);
+                Assert.That(await Task.WhenAny(operation, Task.Delay(TimeSpan.FromSeconds(15))), Is.SameAs(operation));
+                await operation;
+            }
+            finally
+            {
+                schedulers.Complete();
+            }
+
+            Assert.That(yielded, Is.EqualTo(1));
+            Assert.That(afterYield, Is.EqualTo("geocoding request"));
+            Assert.That(context.Posts, Is.Zero);
+            Assert.That(startContext, Is.Null);
+            Assert.That(startScheduler, Is.SameAs(TaskScheduler.Default));
+            if (caller == Caller.Default) Assert.That(startThread, Is.EqualTo(callerThread));
+            else Assert.That(startThread, Is.Not.EqualTo(callerThread));
+        }
+
+        private sealed class ForwardingContext : SynchronizationContext
+        {
+            public int Posts;
+
+            public override void Post(SendOrPostCallback callback, object state)
+            {
+                Interlocked.Increment(ref Posts);
+                ThreadPool.QueueUserWorkItem(value => callback(value), state);
+            }
+        }
+
         private static Task AssertPublicGeocodingPost(bool asynchronous)
         {
             const string xml = "<response><address>fixture</address></response>";
-            return AssertPublicGeocoding(asynchronous, "xml", xml, handler =>
-            {
-                Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
-                Assert.That(handler.RequestBody, Is.EqualTo("{}"), "Geocoding parameters remain in the query string.");
-                AssertDisposedResponse(handler);
-            });
+            return AssertPublicGeocoding(asynchronous, "xml", xml, AssertPublicPostTransport);
+        }
+
+        private static void AssertPublicPostTransport(PostResponseHandler handler)
+        {
+            Assert.That(handler.Method, Is.EqualTo(HttpMethod.Post));
+            Assert.That(handler.RequestBody, Is.EqualTo("{}"), "Geocoding parameters remain in the query string.");
+            Assert.Throws<ObjectDisposedException>(() => handler.RequestContent.ReadAsStringAsync().GetAwaiter().GetResult());
+            AssertDisposedResponse(handler);
         }
 
         private static async Task AssertPublicGeocoding(bool asynchronous, string exportFormat, string responseBody,
-            Action<PostResponseHandler> assertTransport = null)
+            Action<PostResponseHandler> assertTransport = null, PostResponseHandler handler = null)
         {
             const string addresses = "10 Main St & First Ave|20 River Rd + Suite #2";
             var parameters = new GeocodingParameters { Addresses = addresses, ExportFormat = exportFormat };
-            var handler = new PostResponseHandler(HttpStatusCode.OK, responseBody);
+            handler ??= new PostResponseHandler(HttpStatusCode.OK, responseBody);
             var previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
 
             // Public geocoding uses a fixed origin. Replace its cached client only for this
@@ -161,8 +255,16 @@ namespace Route4MeSDKUnitTest.Tests
                 Assert.That(query["format"], Is.EqualTo(exportFormat));
                 Assert.That(parameters.Addresses, Is.EqualTo(addresses));
                 Assert.That(parameters.ExportFormat, Is.EqualTo(exportFormat));
-                Assert.That(result.Item1, Is.EqualTo(responseBody));
-                Assert.That(result.Item2, Is.Empty);
+                if (handler.StatusCode == HttpStatusCode.OK)
+                {
+                    Assert.That(result.Item1, Is.EqualTo(responseBody));
+                    Assert.That(result.Item2, Is.Empty);
+                }
+                else
+                {
+                    Assert.That(result.Item2, Does.Contain("502"));
+                    Assert.That(result.Item1, Is.EqualTo(result.Item2));
+                }
                 assertTransport?.Invoke(handler);
             }
             finally
@@ -311,6 +413,19 @@ namespace Route4MeSDKUnitTest.Tests
             }
 
             public bool IsDisposed { get; private set; }
+            public Func<Task> BeforeCopy { get; set; }
+
+            protected override Task SerializeToStreamAsync(Stream stream, TransportContext context, CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+                return SerializeToStreamAsync(stream, context);
+            }
+
+            protected override async Task SerializeToStreamAsync(Stream stream, TransportContext context)
+            {
+                if (BeforeCopy != null) await BeforeCopy().ConfigureAwait(false);
+                await base.SerializeToStreamAsync(stream, context).ConfigureAwait(false);
+            }
 
             protected override void Dispose(bool disposing)
             {
@@ -321,11 +436,12 @@ namespace Route4MeSDKUnitTest.Tests
 
         private sealed class PostResponseHandler : HttpMessageHandler
         {
-            private readonly HttpStatusCode _statusCode;
+            public HttpStatusCode StatusCode { get; }
+            public Func<Task> BeforeSend { get; set; }
 
             public PostResponseHandler(HttpStatusCode statusCode, string responseBody)
             {
-                _statusCode = statusCode;
+                StatusCode = statusCode;
                 ResponseStream = new TrackingStream(responseBody);
                 ResponseContent = new TrackingResponseContent(ResponseStream);
             }
@@ -343,6 +459,7 @@ namespace Route4MeSDKUnitTest.Tests
                 CancellationToken cancellationToken)
             {
                 RequestCount++;
+                if (BeforeSend != null) await BeforeSend().ConfigureAwait(false);
                 Method = request.Method;
                 RequestUri = request.RequestUri;
                 RequestContent = request.Content;
@@ -352,9 +469,9 @@ namespace Route4MeSDKUnitTest.Tests
                     ContentType = request.Content.Headers.ContentType?.MediaType;
                 }
 
-                return new HttpResponseMessage(_statusCode)
+                return new HttpResponseMessage(StatusCode)
                 {
-                    ReasonPhrase = _statusCode == HttpStatusCode.OK ? "OK" : "Upstream failure",
+                    ReasonPhrase = StatusCode == HttpStatusCode.OK ? "OK" : "Upstream failure",
                     Content = ResponseContent,
                     RequestMessage = request
                 };
