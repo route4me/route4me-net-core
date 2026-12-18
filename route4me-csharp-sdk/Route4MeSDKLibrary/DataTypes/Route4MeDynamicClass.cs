@@ -67,7 +67,7 @@ namespace Route4MeSDK.DataTypes
                 var propInfo = r4mObject?.GetType()?.GetProperty(propertyName) ?? null;
                 if (propInfo == null) continue;
 
-                var customAttribute = propInfo?.CustomAttributes?.First() ?? null;
+                var customAttribute = propInfo?.CustomAttributes?.FirstOrDefault() ?? null;
                 if (customAttribute == null) continue;
 
                 var typedValue = customAttribute?.NamedArguments?.FirstOrDefault().TypedValue.Value?.ToString() ?? null;
