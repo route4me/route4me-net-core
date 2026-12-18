@@ -1,0 +1,53 @@
+name: Offline account member alias regression
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/account-member-alias.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AccountProfile.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataContractResolver.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AccountMemberAliasTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  account-member-alias:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify member aliases and existing serializer contracts
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~AccountMemberAliasTests --logger 'trx;LogFileName=account-member-alias.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/account-member-alias.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'SerializersPreserveExistingMemberIdWireContract(0)',
+            'SerializersPreserveExistingMemberIdWireContract(1)',
+            'SerializersPreserveExistingMemberIdWireContract(2)',
+            'SerializersPreserveExistingMemberIdWireContract(3)',
+            'SerializersPreserveExistingMemberIdWireContract(4)',
+            'ExistingReadersPopulateBothPropertyNames(False,0)',
+            'ExistingReadersPopulateBothPropertyNames(False,1)',
+            'ExistingReadersPopulateBothPropertyNames(False,2)',
+            'ExistingReadersPopulateBothPropertyNames(True,0)',
+            'ExistingReadersPopulateBothPropertyNames(True,1)',
+            'ExistingReadersPopulateBothPropertyNames(True,2)',
+            'BothNamesShareTheSameNullableValue',
+            'LegacyReaderMetadataIsPreserved',
+            'SystemTextJsonPreservesOriginalPropertyName',
+            'XmlSerializerPreservesOriginalPropertyName'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all fifteen account member alias cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
