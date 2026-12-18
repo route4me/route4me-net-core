@@ -1,10 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
+
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
@@ -255,6 +260,91 @@ namespace Route4MeSDKLibrary.Managers
                 HttpMethodType.Get).ConfigureAwait(false);
 
             return result;
+        }
+
+        #endregion
+
+        #region Delete Destination
+
+        /// <summary>Deletes one route destination using DELETE /route-destinations/{id}.</summary>
+        /// <param name="id">Positive integer destination ID.</param>
+        /// <param name="resultResponse">Failure response if validation, the request, or response reading fails.</param>
+        /// <returns>The returned destination JSON object, or null on failure.</returns>
+        public JObject DeleteDestination(long id, out ResultResponse resultResponse)
+        {
+            resultResponse = ValidateDeletionId(id);
+            if (resultResponse != null) return null;
+
+            using (var content = new ByteArrayContent(new byte[0]))
+            {
+                var response = GetJsonObjectFromAPI<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.RouteDestinations + "/" + id.ToString(CultureInfo.InvariantCulture),
+                    HttpMethodType.Delete, content, isString: true, parseWithNewtonJson: false, out resultResponse);
+                return resultResponse != null ? null : ReadDeletedDestination(response, out resultResponse);
+            }
+        }
+
+        /// <summary>Asynchronously deletes one route destination using DELETE /route-destinations/{id}.</summary>
+        /// <param name="id">Positive integer destination ID.</param>
+        /// <returns>The returned destination JSON object and any validation, request, or response-reading error.</returns>
+        public async Task<Tuple<JObject, ResultResponse>> DeleteDestinationAsync(long id)
+        {
+            var error = ValidateDeletionId(id);
+            if (error != null) return Tuple.Create<JObject, ResultResponse>(null, error);
+
+            using (var content = new ByteArrayContent(new byte[0]))
+            {
+                var response = await GetJsonObjectFromAPIAsync<string>(new GenericParameters(),
+                    R4MEInfrastructureSettingsV5.RouteDestinations + "/" + id.ToString(CultureInfo.InvariantCulture),
+                    HttpMethodType.Delete, content, parseWithNewtonJson: false, isString: true).ConfigureAwait(false);
+                if (response.Item2 != null) return Tuple.Create<JObject, ResultResponse>(null, response.Item2);
+                var destination = ReadDeletedDestination(response.Item1, out error);
+                return Tuple.Create(destination, error);
+            }
+        }
+
+        private static ResultResponse ValidateDeletionId(long id)
+        {
+            return id > 0 ? null : new ResultResponse
+            {
+                Status = false,
+                Messages = new Dictionary<string, string[]>
+                {
+                    { "Error", new[] { "Supply a positive integer destination ID." } }
+                }
+            };
+        }
+
+        private static JObject ReadDeletedDestination(string response, out ResultResponse error)
+        {
+            error = null;
+            try
+            {
+                using (var reader = new JsonTextReader(new StringReader(response ?? string.Empty)))
+                {
+                    reader.DateParseHandling = DateParseHandling.None;
+                    var value = JToken.ReadFrom(reader);
+                    while (reader.Read())
+                    {
+                        if (reader.TokenType != JsonToken.Comment)
+                            throw new JsonReaderException("Additional content follows the destination response.");
+                    }
+                    if (value is JObject destination) return destination;
+                    throw new JsonReaderException("Expected a destination JSON object.");
+                }
+            }
+            catch (JsonException exception)
+            {
+                error = new ResultResponse
+                {
+                    Status = false,
+                    Messages = new Dictionary<string, string[]>
+                    {
+                        { "Error", new[] { exception.Message } }
+                    }
+                };
+                return null;
+            }
         }
 
         #endregion
