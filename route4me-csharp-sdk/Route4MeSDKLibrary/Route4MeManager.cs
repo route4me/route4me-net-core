@@ -75,6 +75,54 @@ namespace Route4MeSDK
 
         #region Route4Me Shortcut Methods
 
+        #region Route rename
+
+        /// <summary>Renames a route through the dedicated legacy form endpoint.</summary>
+        /// <param name="routeId">Explicit, nonempty route ID. The value is sent unchanged as a form field.</param>
+        /// <param name="routeName">Explicit, nonempty new name, including any intentional whitespace.</param>
+        /// <param name="errorString">Existing SDK transport/read error text; do not log it unredacted.</param>
+        /// <returns>The independent flags and error supplied by the API, or null on an unavailable response.</returns>
+        /// <exception cref="ArgumentException">A required input is null or empty.</exception>
+        public RouteRenameResponse RenameRoute(string routeId, string routeName, out string errorString)
+        {
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("format", "json");
+            using (var content = CreateRouteRenameContent(routeId, routeName))
+            {
+                return GetJsonObjectFromAPI<RouteRenameResponse>(parameters, R4MEInfrastructureSettings.RenameRoute,
+                    HttpMethodType.Post, content, out errorString);
+            }
+        }
+
+        /// <summary>Renames a route asynchronously through the dedicated legacy form endpoint.</summary>
+        /// <param name="routeId">Explicit, nonempty route ID, sent unchanged as a form field.</param>
+        /// <param name="routeName">Explicit, nonempty new name, including any intentional whitespace.</param>
+        /// <returns>A tuple containing the API response and existing SDK transport/read error text.</returns>
+        /// <exception cref="ArgumentException">A required input is null or empty.</exception>
+        public async Task<Tuple<RouteRenameResponse, string>> RenameRouteAsync(string routeId, string routeName)
+        {
+            var parameters = new GenericParameters();
+            parameters.ParametersCollection.Add("format", "json");
+            using (var content = CreateRouteRenameContent(routeId, routeName))
+            {
+                return await GetJsonObjectFromAPIAsync<RouteRenameResponse>(parameters, R4MEInfrastructureSettings.RenameRoute,
+                    HttpMethodType.Post, content, false, false).ConfigureAwait(false);
+            }
+        }
+
+        private static FormUrlEncodedContent CreateRouteRenameContent(string routeId, string routeName)
+        {
+            if (string.IsNullOrEmpty(routeId)) throw new ArgumentException("A route ID is required.", nameof(routeId));
+            if (string.IsNullOrEmpty(routeName)) throw new ArgumentException("A new route name is required.", nameof(routeName));
+            return new FormUrlEncodedContent(new[]
+            {
+                new KeyValuePair<string, string>("route_id", routeId),
+                new KeyValuePair<string, string>("route_name", routeName)
+            });
+        }
+
+        #endregion
+
         #region Optimizations
 
         /// <summary>
