@@ -114,6 +114,12 @@ using (var manager = new DetectedDepotManager(Environment.GetEnvironmentVariable
 }
 ```
 
+### Operational Assessment sessions and account updates
+
+Use `OperationalAssessmentAccountManager` for login, logout, participant registration and administrator, affiliate or participant updates. Login takes an email and password and returns the full user and token object. Logout sends one GET with the optional cookie supplied for that call. The default client disables redirects and cookie storage. A successful empty logout returns null. Registration and directory updates require an OA API key and preserve the supplied JSON fields and the full response object.
+
+Use `AccountGeofenceSettingsManager` with the **main Route4Me account key** to update geofence settings. The main account service accepts the three multipart fields `geofence_type`, `geofence_size` and `geofence_time_on_site`. The method returns response bytes, including an empty response. All seven operations have synchronous and asynchronous entry points. [Callable examples](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/AccountWriteExamples.cs) · [Account and session contracts](https://github.com/route4me/route4me-php-sdk/pull/212)
+
 #### List Operational Assessment algorithms
 
 Use the algorithm ID returned by this request to filter detected depots by their detection algorithm.
