@@ -94,6 +94,26 @@ The time required to integrate the SDK can be as little as 1 hour or may take se
 ### Examples
 Route4Me examples can be found [here](https://github.com/route4me/route4me-net-core/tree/master/route4me-csharp-sdk/Route4MeSDKTest/)
 
+#### Read depots detected from GPS history
+
+Use an Operational Assessment API key with the depot manager. The list accepts a member ID and an optional algorithm ID. The detail response includes the detected location, polygon and algorithm metadata. [Operational Assessment depot API](https://route4me.github.io/route4me-api-docs/#depots)
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+
+// Inside an async method, pass the member ID for the account being queried.
+using (var manager = new DetectedDepotManager(Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var depots = await manager.GetDetectedDepotsAsync(memberId);
+    foreach (var depot in depots)
+    {
+        var details = await manager.GetDetectedDepotAsync(depot.DetectedDepotId);
+        Console.WriteLine($"{depot.DetectedDepotId}: {details.Metadata?.AlgorithmName}");
+    }
+}
+```
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
