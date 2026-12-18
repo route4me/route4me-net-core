@@ -364,6 +364,8 @@ namespace Route4MeSDK
         public const string OptimizationProfilesDatatableConfig = OptimizationProfiles + "/list/config";
         #endregion
 
+        public const string AuthHistoryApiConfig = MainHost + "/auth-history/apiconf";
+
         #region Notes
         public const string Notes = MainHost + "/notes";
         public const string NoteById = Notes + "/{note_id}";
