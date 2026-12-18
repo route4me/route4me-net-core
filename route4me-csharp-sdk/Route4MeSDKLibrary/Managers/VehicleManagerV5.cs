@@ -94,13 +94,15 @@ namespace Route4MeSDKLibrary.Managers
         /// <returns>An array of the vehicles</returns>
         public VehiclesResponse GetPaginatedVehiclesList(VehicleParameters vehicleParams, out ResultResponse resultResponse)
         {
-            return GetJsonObjectFromAPI<VehiclesResponse>(
+            var response = GetJsonObjectFromAPI<VehiclePageReadResponse>(
                 vehicleParams,
                 R4MEInfrastructureSettingsV5.VehiclePaginated,
                 HttpMethodType.Get,
                 false,
                 true,
                 out resultResponse);
+
+            return response?.Page;
         }
 
         /// <summary>
@@ -108,12 +110,14 @@ namespace Route4MeSDKLibrary.Managers
         /// </summary>
         /// <param name="vehicleParams">The VehicleParameters type object as the query parameters</param>
         /// <returns>An array of the vehicles</returns>
-        public Task<Tuple<Vehicle[], ResultResponse>> GetPaginatedVehiclesListAsync(VehicleParameters vehicleParams)
+        public async Task<Tuple<Vehicle[], ResultResponse>> GetPaginatedVehiclesListAsync(VehicleParameters vehicleParams)
         {
-            return GetJsonObjectFromAPIAsync<Vehicle[]>(
+            var response = await GetJsonObjectFromAPIAsync<VehiclePageReadResponse>(
                 vehicleParams,
                 R4MEInfrastructureSettingsV5.VehiclePaginated,
-                HttpMethodType.Get);
+                HttpMethodType.Get).ConfigureAwait(false);
+
+            return new Tuple<Vehicle[], ResultResponse>(response.Item1?.Page?.Data, response.Item2);
         }
 
         /// <summary>
