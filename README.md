@@ -130,6 +130,28 @@ using (var manager = new AssessmentAlgorithmManager(Environment.GetEnvironmentVa
 }
 ```
 
+#### Read Operational Assessment statistics
+
+`OperationalAssessmentStatisticsManager` reads counts for GPS tracks, analysis sessions, detected depots, created routes, route destinations, detected stops and telematics connections. Supply the requested Unix timestamp range and an Operational Assessment API key. Optional grouping and filters are sent only when supplied.
+
+```csharp
+using System;
+using Route4MeSDKLibrary.Managers;
+using Route4MeSDKLibrary.QueryTypes;
+
+var query = new OperationalAssessmentStatisticsQuery(fromTimestamp, trimTimestamp)
+{
+    GroupPeriod = "1h"
+};
+using (var manager = new OperationalAssessmentStatisticsManager(Environment.GetEnvironmentVariable("ROUTE4ME_OA_API_KEY")))
+{
+    var counts = await manager.GetDepotDetectionStatisticsAsync(query);
+    Console.WriteLine($"Returned statistic buckets: {counts.Length}");
+}
+```
+
+See the [statistics guide and compiled example](route4me-csharp-sdk/Route4MeSDKTest/Examples/OperationalAssessment/README.md) for all seven operations, filters, result semantics and error handling.
+
 ### Installation instuctions options:
 
 #### NuGet package using Visual Studio (Manage NuGet packages)
