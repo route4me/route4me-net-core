@@ -6602,17 +6602,18 @@ namespace Route4MeSDK
                     {
                         case HttpMethodType.Get:
                             {
-                                var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery).ConfigureAwait(false);
-
-                                if (isString)
+                                using (var response = await httpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery).ConfigureAwait(false))
                                 {
-                                    result = response.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = parseWithNewtonJson
-                                        ? response.ReadObjectNew<T>()
-                                        : response.ReadObject<T>();
+                                    if (isString)
+                                    {
+                                        result = response.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = parseWithNewtonJson
+                                            ? response.ReadObjectNew<T>()
+                                            : response.ReadObject<T>();
+                                    }
                                 }
                                 break;
                             }
@@ -6781,15 +6782,18 @@ namespace Route4MeSDK
                                 var response = acquireHttpClientHolder.HttpClient.GetStreamAsync(uri.PathAndQuery);
                                 response.Wait();
 
-                                if (isString)
+                                using (var stream = response.Result)
                                 {
-                                    result = response.Result.ReadString() as T;
-                                }
-                                else
-                                {
-                                    result = parseWithNewtonJson
-                                        ? response.Result.ReadObjectNew<T>()
-                                        : response.Result.ReadObject<T>();
+                                    if (isString)
+                                    {
+                                        result = stream.ReadString() as T;
+                                    }
+                                    else
+                                    {
+                                        result = parseWithNewtonJson
+                                            ? stream.ReadObjectNew<T>()
+                                            : stream.ReadObject<T>();
+                                    }
                                 }
                                 break;
                             }
