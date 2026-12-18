@@ -10,6 +10,8 @@ using Route4MeSDK.DataTypes.V5.Notes;
 using Route4MeSDK.QueryTypes;
 using Route4MeSDK.QueryTypes.V5.Notes;
 
+using Route4MeSDKLibrary.DataTypes.Internal.Requests;
+
 namespace Route4MeSDKLibrary.Managers
 {
     /// <summary>
@@ -615,6 +617,46 @@ namespace Route4MeSDKLibrary.Managers
         #endregion
 
         #region Custom Note Types
+
+        /// <summary>Lists definitions from the V5 custom-note-type resource.</summary>
+        /// <param name="resultResponse">Error information if the request fails.</param>
+        /// <returns>The definitions returned by the service.</returns>
+        public NoteCustomTypeResource[] GetCustomNoteTypeDefinitions(out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<NoteCustomTypeResource[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.CustomNoteTypeDefinitions, HttpMethodType.Get, out resultResponse);
+        }
+
+        /// <summary>Asynchronously lists definitions from the V5 custom-note-type resource.</summary>
+        /// <returns>The definitions and any request error.</returns>
+        public Task<Tuple<NoteCustomTypeResource[], ResultResponse>> GetCustomNoteTypeDefinitionsAsync()
+        {
+            return GetJsonObjectFromAPIAsync<NoteCustomTypeResource[]>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.CustomNoteTypeDefinitions, HttpMethodType.Get);
+        }
+
+        /// <summary>Creates a definition on the V5 custom-note-type resource.</summary>
+        /// <param name="type">Name of the note type.</param>
+        /// <param name="values">Values offered for this note type.</param>
+        /// <param name="resultResponse">Error information if the request fails.</param>
+        /// <returns>The service's creation result or echoed definition.</returns>
+        public CustomNoteTypeCreateResult CreateCustomNoteTypeDefinition(string type, string[] values, out ResultResponse resultResponse)
+        {
+            var request = new AddCustomNoteTypeRequest { Type = type, Values = values };
+            return GetJsonObjectFromAPI<CustomNoteTypeCreateResult>(request,
+                R4MEInfrastructureSettingsV5.CustomNoteTypeDefinitions, HttpMethodType.Post, out resultResponse);
+        }
+
+        /// <summary>Asynchronously creates a definition on the V5 custom-note-type resource.</summary>
+        /// <param name="type">Name of the note type.</param>
+        /// <param name="values">Values offered for this note type.</param>
+        /// <returns>The service's creation result or echoed definition, and any request error.</returns>
+        public Task<Tuple<CustomNoteTypeCreateResult, ResultResponse>> CreateCustomNoteTypeDefinitionAsync(string type, string[] values)
+        {
+            var request = new AddCustomNoteTypeRequest { Type = type, Values = values };
+            return GetJsonObjectFromAPIAsync<CustomNoteTypeCreateResult>(request,
+                R4MEInfrastructureSettingsV5.CustomNoteTypeDefinitions, HttpMethodType.Post);
+        }
 
         /// <summary>
         ///     Get all custom note types

@@ -370,6 +370,8 @@ namespace Route4MeSDK
         public const string NotesByRoute = Notes + "/route/{route_id}";
         public const string NotesByDestination = Notes + "/destination/{route_destination_id}";
         public const string NotesCustomTypes = Notes + "/custom-types";
+        /// <summary>V5 custom note type definitions.</summary>
+        public const string CustomNoteTypeDefinitions = MainHost + "/custom-note-type";
         public const string NotesBulkCreate = Notes + "/bulk-create";
         #endregion
 
