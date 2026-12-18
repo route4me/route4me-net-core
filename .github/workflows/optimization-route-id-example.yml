@@ -1,0 +1,59 @@
+name: Offline optimization route ID example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/optimization-route-id-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/Optimizations/OptimizationRouteIdExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OptimizationRouteIdExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  optimization-route-id-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the route ID example in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~OptimizationRouteIdExampleTests --logger 'trx;LogFileName=optimization-route-id-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/optimization-route-id-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'ExplicitCommandReadsFirstRouteId(False)',
+            'ExplicitCommandReadsFirstRouteId(True)',
+            'EmptyRoutesReturnNoRouteId(False)',
+            'EmptyRoutesReturnNoRouteId(True)',
+            'MissingRoutesReturnNoRouteId(False)',
+            'MissingRoutesReturnNoRouteId(True)',
+            'FailedRequestDoesNotPrintDiagnostics(False)',
+            'FailedRequestDoesNotPrintDiagnostics(True)',
+            'InvalidResponseDoesNotPrintDiagnostics(False)',
+            'InvalidResponseDoesNotPrintDiagnostics(True)',
+            'HelpDoesNotRequireCredentialsOrSendARequest',
+            'InvalidArgumentsDoNotSendARequest(0)',
+            'InvalidArgumentsDoNotSendARequest(1)',
+            'InvalidArgumentsDoNotSendARequest(2)',
+            'InvalidArgumentsDoNotSendARequest(3)',
+            'InvalidArgumentsDoNotSendARequest(4)',
+            'InvalidArgumentsDoNotSendARequest(5)',
+            'MissingApiKeyDoesNotSendARequest'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all eighteen route ID example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
