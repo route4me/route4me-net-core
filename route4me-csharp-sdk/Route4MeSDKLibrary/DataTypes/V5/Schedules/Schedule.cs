@@ -1,5 +1,6 @@
 ﻿using System.Runtime.Serialization;
 
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 using Route4MeSDK.QueryTypes;
@@ -59,5 +60,13 @@ namespace Route4MeSDKLibrary.DataTypes.V5.Schedules
         /// </summary>
         [DataMember(Name = "schedule", EmitDefaultValue = false)]
         public JArray ScheduleData { get; set; }
+
+        /// <summary>
+        ///     Exact schedule text returned by GetSchedule or synchronous DeleteSchedule for a string value.
+        ///     Null for absent, null, or array values. This read-only value is not sent in requests.
+        /// </summary>
+        [IgnoreDataMember]
+        [JsonIgnore]
+        public string ScheduleJson { get; internal set; }
     }
 }
