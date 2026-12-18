@@ -65,6 +65,26 @@ namespace Route4MeSDKLibrary
             }
         }
 
+        internal static HttpClient CreateNoRedirectClient()
+        {
+            var handler = Route4MeConfig.HttpMessageHandlerFactory?.Invoke() ?? new HttpClientHandler();
+            try
+            {
+                var transport = handler;
+                while (transport is DelegatingHandler delegatingHandler)
+                    transport = delegatingHandler.InnerHandler;
+
+                // Also supports SocketsHttpHandler on runtimes where it is available.
+                transport?.GetType().GetProperty("AllowAutoRedirect")?.SetValue(transport, false);
+                return new HttpClient(handler) { Timeout = Route4MeConfig.HttpTimeout };
+            }
+            catch
+            {
+                handler.Dispose();
+                throw;
+            }
+        }
+
         private static HttpClient CreateHttpClient(string baseAddress, string apiKey = null)
         {
             HttpClient result = Route4MeConfig.HttpMessageHandlerFactory != null
