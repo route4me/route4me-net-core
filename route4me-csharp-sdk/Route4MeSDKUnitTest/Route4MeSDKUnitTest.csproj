@@ -248,6 +248,7 @@
 
   <ItemGroup>
     <Compile Include="..\Route4MeSDKTest\Examples\API5\Orders\OrderGroupsExample.cs" Link="Examples\OrderGroupsExample.cs" />
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\Orders\OrderGroupProfileExample.cs" Link="Examples\OrderGroupProfileExample.cs" />
   </ItemGroup>
 
 </Project>

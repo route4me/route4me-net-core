@@ -302,6 +302,8 @@ namespace Route4MeSDK
         public const string OrdersArchive = Orders + "/archive";
         public const string OrdersHistory = Orders + "/history";
         public const string OrderGroups = Orders + "/aggregation/combined";
+        /// <summary>Assigns an optimization profile to an order aggregation group.</summary>
+        public const string OrderGroupProfileAssignment = Orders + "/aggregation/assign-optimization-profile";
         public const string OrdersPlatform = MainHost + "/orders-platform";
         public const string OrdersPlatformCreate = OrdersPlatform + "/create";
         public const string OrdersPlatformBatchUpdateFilter = OrdersPlatform + "/batch-update/filter";
