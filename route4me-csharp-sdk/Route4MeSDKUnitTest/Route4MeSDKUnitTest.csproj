@@ -246,4 +246,8 @@
     </EmbeddedResource>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\Route4MeSDKTest\Examples\API5\MemberConfiguration\MemberConfigurationSettingsExample.cs" Link="Examples\MemberConfigurationSettingsExample.cs" />
+  </ItemGroup>
+
 </Project>
