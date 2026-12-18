@@ -673,14 +673,12 @@ namespace Route4MeSDK.DataTypes
         ///     Address bundling rules
         /// </summary>
         [DataMember(Name = "bundling", EmitDefaultValue = false)]
-        [DefaultValue(false)]
         public AddressBundling Bundling { get; set; }
 
         /// <summary>
         ///     Advanced route constraints
         /// </summary>
         [DataMember(Name = "advanced_constraints", EmitDefaultValue = false)]
-        [DefaultValue(false)]
         public RouteAdvancedConstraints[] AdvancedConstraints { get; set; }
 
         /// <summary>
@@ -688,7 +686,6 @@ namespace Route4MeSDK.DataTypes
         /// You can use this property when you create or update a route with the advanced constraints.
         /// </summary>
         [DataMember(Name = "depots", EmitDefaultValue = false)]
-        [DefaultValue(false)]
         public object[] Depots { get; set; }
 
         /// <summary>
