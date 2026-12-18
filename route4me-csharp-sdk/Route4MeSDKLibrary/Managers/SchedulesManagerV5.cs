@@ -569,15 +569,15 @@ namespace Route4MeSDKLibrary.Managers
         /// <param name="routeId">Route ID</param>
         /// <param name="resultResponse">Failed response</param>
         /// <returns>Status response</returns>
-        /// <remarks>TODO: response structure is not finalized</remarks>
+        /// <remarks>Status contains the reported copy state. The reader accepts the documented boolean and the legacy status object.</remarks>
         public StatusResponse IsRouteScheduleCopied(string routeId, out ResultResponse resultResponse)
         {
-            var response = GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(),
+            var response = GetJsonObjectFromAPI<ScheduleCopyResponse>(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.RouteSchedulesIsCopy + $"/{routeId}",
                 HttpMethodType.Get, null, false, true,
                 out resultResponse, serializeBodyWithNewtonJson: true);
 
-            return response;
+            return response?.Value;
         }
 
         /// <summary>
@@ -585,18 +585,17 @@ namespace Route4MeSDKLibrary.Managers
         /// </summary>
         /// <param name="routeId">Route ID</param>
         /// <returns>Status response</returns>
-        /// /// <remarks></remarks>
-        /// <remarks>TODO: response structure is not finalized</remarks>
+        /// <remarks>Status contains the reported copy state. The reader accepts the documented boolean and the legacy status object.</remarks>
         public async Task<Tuple<StatusResponse, ResultResponse>> IsRouteScheduleCopiedAsync(string routeId)
         {
-            var result = await GetJsonObjectFromAPIAsync<StatusResponse>(new GenericParameters(),
+            var result = await GetJsonObjectFromAPIAsync<ScheduleCopyResponse>(new GenericParameters(),
                 R4MEInfrastructureSettingsV5.RouteSchedulesIsCopy + $"/{routeId}",
                 HttpMethodType.Get,
                 null,
                 true,
                 false, serializeBodyWithNewtonJson: true).ConfigureAwait(false);
 
-            return new Tuple<StatusResponse, ResultResponse>(result.Item1, result.Item2);
+            return new Tuple<StatusResponse, ResultResponse>(result.Item1?.Value, result.Item2);
         }
 
         /// <summary>
