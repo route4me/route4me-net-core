@@ -9,6 +9,12 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "address-book-group-filter")
+            {
+                Environment.ExitCode = AddressBookGroupFilterExample.RunAsync(args).GetAwaiter().GetResult();
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
