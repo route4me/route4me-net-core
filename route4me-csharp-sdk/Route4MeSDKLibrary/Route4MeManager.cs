@@ -2897,11 +2897,9 @@ namespace Route4MeSDK
 
                 return new Tuple<object, string>(response.Item1 == null
                     ? response.Item2
-                    : response.GetType() != typeof(AddAddressNoteResponse)
-                        ? "Can not add custom note to the route"
-                        : response.Item1.Status
-                            ? (object)response.Item1.Note
-                            : "Can not add custom note to the route", response.Item2);
+                    : response.Item1.Status
+                        ? (object)response.Item1.Note
+                        : "Can not add custom note to the route", response.Item2);
             }
         }
 
