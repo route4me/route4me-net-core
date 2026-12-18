@@ -11,7 +11,7 @@ using Route4MeSDKLibrary.DataTypes.V5.Schedules;
 
 namespace Route4MeSDKLibrary.Managers
 {
-    // Only GetSchedule and synchronous DeleteSchedule use this adapter. Public model and outbound contracts stay unchanged.
+    // Only GetSchedule, GetSchedulesList, and synchronous DeleteSchedule use this adapter. Public model and outbound contracts stay unchanged.
     [JsonConverter(typeof(ScheduleReadResponseConverter))]
     internal sealed class ScheduleReadResponse
     {
