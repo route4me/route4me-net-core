@@ -3573,6 +3573,7 @@ namespace Route4MeSDK
 
             if (addressBookParameters.AddressId != null) request.AddressId = addressBookParameters.AddressId;
             if (addressBookParameters.Query != null) request.Query = addressBookParameters.Query;
+            if (addressBookParameters.Display != null) request.Display = addressBookParameters.Display;
             request.Fields = addressBookParameters.Fields;
             if (addressBookParameters.Offset != null)
                 request.Offset = addressBookParameters.Offset >= 0 ? (int)addressBookParameters.Offset : 0;
@@ -3663,6 +3664,7 @@ namespace Route4MeSDK
 
             if (addressBookParameters.AddressId != null) request.AddressId = addressBookParameters.AddressId;
             if (addressBookParameters.Query != null) request.Query = addressBookParameters.Query;
+            if (addressBookParameters.Display != null) request.Display = addressBookParameters.Display;
             request.Fields = addressBookParameters.Fields;
             if (addressBookParameters.Offset != null)
                 request.Offset = addressBookParameters.Offset >= 0 ? (int)addressBookParameters.Offset : 0;
