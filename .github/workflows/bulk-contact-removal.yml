@@ -1,0 +1,52 @@
+name: Offline bulk contact removal tests
+
+on:
+  pull_request:
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastBulkRemoveContacts.cs
+      - route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/BulkContactRemovalTests.cs
+      - .github/workflows/bulk-contact-removal.yml
+  push:
+    branches: [master]
+    paths:
+      - route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastBulkRemoveContacts.cs
+      - route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/BulkContactRemovalTests.cs
+      - .github/workflows/bulk-contact-removal.yml
+
+permissions:
+  contents: read
+
+jobs:
+  bulk-contact-removal:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      PROJECT: route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore $env:PROJECT
+      - name: Run isolated request and concurrency tests
+        shell: pwsh
+        env:
+          R4M_OFFLINE_BULK_REMOVAL: '1'
+          HTTP_PROXY: http://127.0.0.1:1
+          HTTPS_PROXY: http://127.0.0.1:1
+          NO_PROXY: localhost,127.0.0.1
+        run: |
+          $class = 'Route4MeSDKUnitTest.Tests.BulkContactRemovalTests'
+          $expected = @(
+            'RepeatedAndEmptyCallsOnlySendTheCurrentContacts'
+            'SeparateInstancesNeverReplayAnotherInstancesIds'
+            'OnlySuccessfulChunksContributeToTheTotal'
+            'OverlappingCallsKeepTheirOwnTotals'
+          )
+          dotnet test $env:PROJECT --configuration Release --no-restore --filter "FullyQualifiedName~$class" --results-directory "$env:RUNNER_TEMP/bulk-tests" --logger "trx;LogFileName=bulk.trx"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$report = Get-Content "$env:RUNNER_TEMP/bulk-tests/bulk.trx" -Raw
+          $passed = @($report.TestRun.Results.UnitTestResult | Where-Object outcome -eq 'Passed' | ForEach-Object { ($_.testName -split '[.]')[-1] })
+          if (@(Compare-Object $expected $passed).Count -ne 0) { throw 'Expected all four named bulk tests to pass.' }
