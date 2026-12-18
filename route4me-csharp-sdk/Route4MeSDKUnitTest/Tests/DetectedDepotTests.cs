@@ -1,9 +1,6 @@
 using System;
-using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 
 using Newtonsoft.Json;
@@ -20,13 +17,13 @@ namespace Route4MeSDKUnitTest.Tests
     public class DetectedDepotTests
     {
         private Func<HttpMessageHandler> previousFactory;
-        private RecordingHandler handler;
+        private AssessmentRecordingHandler handler;
         private DetectedDepotManager manager;
 
         [SetUp]
         public void SetUp()
         {
-            handler = new RecordingHandler();
+            handler = new AssessmentRecordingHandler();
             previousFactory = Route4MeConfig.HttpMessageHandlerFactory;
             Route4MeConfig.HttpMessageHandlerFactory = () => handler;
             manager = new DetectedDepotManager("synthetic-key");
@@ -106,28 +103,6 @@ namespace Route4MeSDKUnitTest.Tests
             Assert.That(handler.Uri.AbsoluteUri, Is.EqualTo(expectedUri));
             Assert.That(handler.ApiKey, Is.EqualTo("synthetic-key"));
             Assert.That(handler.Calls, Is.EqualTo(1));
-        }
-
-        private sealed class RecordingHandler : HttpMessageHandler
-        {
-            public string Body { get; set; } = "{}";
-            public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
-            public HttpMethod Method { get; private set; }
-            public Uri Uri { get; private set; }
-            public string ApiKey { get; private set; }
-            public int Calls { get; private set; }
-
-            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-            {
-                Calls++;
-                Method = request.Method;
-                Uri = request.RequestUri;
-                ApiKey = request.Headers.GetValues("x-api-key").Single();
-                return Task.FromResult(new HttpResponseMessage(Status)
-                {
-                    Content = new StringContent(Body, Encoding.UTF8, "application/json")
-                });
-            }
         }
     }
 }
