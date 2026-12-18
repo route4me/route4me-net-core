@@ -19,19 +19,19 @@ namespace Route4MeSDKLibrary.DataTypes.V5.RouteStatus
         /// <summary>
         /// Order by (asc, desc)
         /// </summary>
-        [HttpQueryMember(Name = "order_by ", EmitDefaultValue = false)]
+        [HttpQueryMember(Name = "order_by", EmitDefaultValue = false)]
         public string OrderBy { get; set; }
 
         /// <summary>
         /// Start
         /// </summary>
-        [HttpQueryMember(Name = "start ", EmitDefaultValue = false)]
+        [HttpQueryMember(Name = "start", EmitDefaultValue = false)]
         public long Start { get; set; }
 
         /// <summary>
         /// End
         /// </summary>
-        [HttpQueryMember(Name = "end ", EmitDefaultValue = false)]
+        [HttpQueryMember(Name = "end", EmitDefaultValue = false)]
         public long End { get; set; }
     }
 }
