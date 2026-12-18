@@ -1,0 +1,38 @@
+name: Offline order transfer JSON regressions
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/order-transfer-json.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeConfig.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OrderTransferJsonTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  order-transfer-json:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory order transfer JSON tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.OrderTransferJsonTests' --logger 'trx;LogFileName=order-transfer-json.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/order-transfer-json.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('SyncTransferSendsUtf8Json', 'AsyncTransferSendsUtf8Json')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected both order transfer JSON tests to run.' }
+          foreach ($case in $expected) {
+            $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+            if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+          }
