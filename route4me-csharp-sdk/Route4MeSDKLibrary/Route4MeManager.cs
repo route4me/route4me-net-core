@@ -454,8 +454,11 @@ namespace Route4MeSDK
         /// <param name="routeParameters">The route parameters containg a route ID</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>A route object</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public DataObjectRoute GetRoute(RouteParametersQuery routeParameters, out string errorString)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = GetJsonObjectFromAPI<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get,
@@ -477,8 +480,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="routeParameters">The route parameters containg a route ID</param>
         /// <returns>A route object</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public async Task<Tuple<DataObjectRoute, string>> GetRouteAsync(RouteParametersQuery routeParameters)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = await GetJsonObjectFromAPIAsync<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get, null, false, true).ConfigureAwait(false);
@@ -517,8 +523,11 @@ namespace Route4MeSDK
         /// <param name="routeParameters">The route parameters containing the parameters: offset, limit</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>An array of the routes</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public DataObjectRoute[] GetRoutes(RouteParametersQuery routeParameters, out string errorString)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = GetJsonObjectFromAPI<DataObjectRoute[]>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get,
@@ -544,8 +553,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="routeParameters">The route parameters containing the parameters: offset, limit</param>
         /// <returns>An array of the routes</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public async Task<Tuple<DataObjectRoute[], string>> GetRoutesAsync(RouteParametersQuery routeParameters)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = await GetJsonObjectFromAPIAsync<DataObjectRoute[]>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Get, null, false, true).ConfigureAwait(false);
@@ -611,8 +623,11 @@ namespace Route4MeSDK
         /// <param name="routeParameters">The route parameters</param>
         /// <param name="errorString">Returned error string in case of the processs failing</param>
         /// <returns>A route</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public DataObjectRoute UpdateRoute(RouteParametersQuery routeParameters, out string errorString)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = GetJsonObjectFromAPI<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Put,
@@ -630,8 +645,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="routeParameters">The route parameters</param>
         /// <returns>A route</returns>
+        /// <exception cref="ArgumentNullException">The route parameters are null.</exception>
         public async Task<Tuple<DataObjectRoute, string>> UpdateRouteAsync(RouteParametersQuery routeParameters)
         {
+            if (routeParameters == null) throw new ArgumentNullException(nameof(routeParameters));
+
             var result = await GetJsonObjectFromAPIAsync<DataObjectRoute>(routeParameters,
                 R4MEInfrastructureSettings.RouteHost,
                 HttpMethodType.Put, null, false, true).ConfigureAwait(false);
@@ -1737,9 +1755,8 @@ namespace Route4MeSDK
         /// <param name="gpsParameters">Query parameters</param>
         /// <param name="errorString">Error message text</param>
         /// <returns>
-        ///     If response contains not null data, returns object of the type GetDeviceLocationHistoryResponse.
-        ///     If query was without error, but nothing was found, returns null.
-        ///     If query failed, return error string.
+        ///     A response containing tracking points, or null when no points are available.
+        ///     A request failure sets <paramref name="errorString"/>.
         /// </returns>
         public DeviceLocationHistoryResponse GetDeviceLocationHistory(GPSParameters gpsParameters,
             out string errorString)
@@ -1751,11 +1768,7 @@ namespace Route4MeSDK
                 false,
                 out errorString);
 
-            return result == null && errorString != ""
-                ? null
-                : result?.Data.Length == 0
-                    ? null
-                    : result;
+            return result?.Data?.Length > 0 ? result : null;
         }
 
         /// <summary>
@@ -1763,9 +1776,9 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="gpsParameters">Query parameters</param>
         /// <returns>
-        ///     If response contains not null data, returns object of the type GetDeviceLocationHistoryResponse.
-        ///     If query was without error, but nothing was found, returns null.
-        ///     If query failed, return error string.
+        ///     A tuple containing the response when tracking points are available. Returns null for
+        ///     missing or empty points in a response object and for request failures. A successful
+        ///     JSON null response retains a tuple with a null first item and an empty error string.
         /// </returns>
         public async Task<Tuple<DeviceLocationHistoryResponse, string>> GetDeviceLocationHistoryAsync(GPSParameters gpsParameters)
         {
@@ -1776,11 +1789,10 @@ namespace Route4MeSDK
                 false,
                 false).ConfigureAwait(false);
 
-            return result.Item1 == null && result.Item2 != ""
-                ? null
-                : result.Item1?.Data.Length == 0
-                    ? null
-                    : result;
+            if (result.Item1 == null)
+                return result.Item2 == string.Empty ? result : null;
+
+            return result.Item1.Data?.Length > 0 ? result : null;
         }
 
         /// <summary>
@@ -3292,9 +3304,9 @@ namespace Route4MeSDK
                     httpContent,
                     out errorString);
 
-                if (response.Error != null) errorString = response.Error;
+                if (response?.Error != null) errorString = response.Error;
 
-                return response.Success;
+                return response?.Success ?? false;
             }
         }
 
@@ -3323,9 +3335,7 @@ namespace Route4MeSDK
                     false,
                     false).ConfigureAwait(false);
 
-                if (response.Item1.Error != null) response = new Tuple<MoveDestinationToRouteResponse, string>(response.Item1, response.Item1.Error);
-
-                return new Tuple<bool, string>(response.Item1.Success, response.Item2);
+                return Tuple.Create(response.Item1?.Success ?? false, response.Item1?.Error ?? response.Item2);
             }
         }
 
@@ -4498,7 +4508,7 @@ namespace Route4MeSDK
                 HttpMethodType.Delete,
                 out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         /// <summary>
@@ -4512,7 +4522,7 @@ namespace Route4MeSDK
                 R4MEInfrastructureSettings.Avoidance,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(result.Item1.Status, result.Item2);
+            return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
         }
 
         #endregion
@@ -5944,7 +5954,7 @@ namespace Route4MeSDK
             var result = GetJsonObjectFromAPI<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete, out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         /// <summary>
@@ -5958,7 +5968,7 @@ namespace Route4MeSDK
             var result = GetJsonObjectFromAPI<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete, out errorString);
 
-            return result.Status;
+            return result?.Status ?? false;
         }
 
         /// <summary>
@@ -5971,7 +5981,7 @@ namespace Route4MeSDK
             var result = await GetJsonObjectFromAPIAsync<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(result.Item1.Status, result.Item2);
+            return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
         }
 
         /// <summary>
@@ -5984,7 +5994,7 @@ namespace Route4MeSDK
             var result = await GetJsonObjectFromAPIAsync<StatusResponse>(territoryQuery, R4MEInfrastructureSettings.Territory,
                 HttpMethodType.Delete).ConfigureAwait(false);
 
-            return new Tuple<bool, string>(result.Item1.Status, result.Item2);
+            return new Tuple<bool, string>(result.Item1?.Status ?? false, result.Item2);
         }
 
         /// <summary>
