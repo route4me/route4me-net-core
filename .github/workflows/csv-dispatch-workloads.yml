@@ -1,0 +1,40 @@
+name: Offline CSV dispatch workloads
+
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/CsvDispatch/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastFileReading.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/FastProcessing/FastValidateData.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/PropertyValidation.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeSDKLibrary.csproj'
+      - '.github/workflows/csv-dispatch-workloads.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  csv-workload-correctness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the isolated consumer
+        run: dotnet build benchmarks/CsvDispatch --configuration Release -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:TreatWarningsAsErrors=true
+      - name: Verify public CSV behavior without measurements
+        shell: pwsh
+        run: |
+          $lines = dotnet run --no-build --configuration Release --project benchmarks/CsvDispatch -- --verify
+          if ($LASTEXITCODE -ne 0) { $lines; exit $LASTEXITCODE }
+          $expected = 'Verified 16 CSV workload combinations, mutable mappings and header errors.'
+          if (@($lines | Where-Object { $_ -eq $expected }).Count -ne 1) { throw 'Missing CSV verification result.' }
+          $lines
