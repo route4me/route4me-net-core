@@ -1,0 +1,61 @@
+name: Offline legacy write caller context
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/legacy-write-context.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/SyncHttpOperation.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/LegacyWriteContextTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  legacy-write-context:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify legacy writes with an in-memory handler
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.LegacyWriteContextTests.' --logger 'trx;LogFileName=legacy-write-context.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$trx = Get-Content -Raw -LiteralPath 'TestResults/legacy-write-context.trx'
+          $results = @($trx.TestRun.Results.UnitTestResult)
+          if ($results.Count -ne 18) { throw "Expected 18 legacy write context cases. Observed $($results.Count)." }
+          foreach ($method in 'Post','Put','Delete') {
+            foreach ($caller in 'Default','Context','Scheduler') {
+              foreach ($outcome in 'Success','Rejected') {
+                $name = "${method}_${caller}_${outcome}"
+                if (@($results | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+                  throw "Expected $name to pass exactly once."
+                }
+              }
+            }
+          }
+      - name: Retain test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-write-context
+          path: TestResults/*.trx
+          retention-days: 7
+
+  legacy-write-quality:
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
