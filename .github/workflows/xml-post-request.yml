@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/xml-post-request.yml'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/SyncHttpOperation.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
       - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeConfig.cs'
       - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/XmlPostRequestTests.cs'
@@ -44,9 +45,17 @@ jobs:
             'SyncGeocodingPostsAndPreservesQueryParameters',
             'AsyncGeocodingPostsAndPreservesQueryParameters',
             'SyncGeocodingPreservesRawJson',
-            'AsyncGeocodingPreservesRawJson'
+            'AsyncGeocodingPreservesRawJson',
+            'DefaultGeocodingHandler',
+            'ContextGeocodingHandler',
+            'SchedulerGeocodingHandler',
+            'DefaultGeocodingBuffer',
+            'ContextGeocodingBuffer',
+            'SchedulerGeocodingBuffer',
+            'ContextGeocodingHttpError',
+            'SchedulerGeocodingHttpError'
           )
-          if ($tests.Count -ne $expected.Count) { throw "Expected all $($expected.Count) XML POST request tests to run." }
+          if ($expected.Count -ne 22 -or $tests.Count -ne 22) { throw "Expected 22 XML POST request cases. Observed $($tests.Count)." }
           foreach ($case in $expected) {
             $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
             if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
