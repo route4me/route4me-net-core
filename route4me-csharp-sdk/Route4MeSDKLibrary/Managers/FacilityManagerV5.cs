@@ -52,7 +52,7 @@ namespace Route4MeSDKLibrary.Managers
 
             var result = GetJsonObjectFromAPI<FacilityResource>(
                 new GenericParameters(),
-                $"{R4MEInfrastructureSettingsV5.Facilities}/{facilityId}",
+                GetResourceUrl(R4MEInfrastructureSettingsV5.Facilities, facilityId),
                 HttpMethodType.Get,
                 out resultResponse
             );
@@ -176,7 +176,7 @@ namespace Route4MeSDKLibrary.Managers
 
             var result = GetJsonObjectFromAPI<FacilityResource>(
                 facility,
-                $"{R4MEInfrastructureSettingsV5.Facilities}/{facilityId}",
+                GetResourceUrl(R4MEInfrastructureSettingsV5.Facilities, facilityId),
                 HttpMethodType.Put,
                 out resultResponse
             );
@@ -209,7 +209,7 @@ namespace Route4MeSDKLibrary.Managers
 
             var result = GetJsonObjectFromAPI<FacilityResource[]>(
                 new GenericParameters(),
-                $"{R4MEInfrastructureSettingsV5.Facilities}/{facilityId}",
+                GetResourceUrl(R4MEInfrastructureSettingsV5.Facilities, facilityId),
                 HttpMethodType.Delete,
                 out resultResponse
             );
@@ -310,7 +310,7 @@ namespace Route4MeSDKLibrary.Managers
 
             var result = await GetJsonObjectFromAPIAsync<FacilityResource>(
                 new GenericParameters(),
-                $"{R4MEInfrastructureSettingsV5.Facilities}/{facilityId}",
+                GetResourceUrl(R4MEInfrastructureSettingsV5.Facilities, facilityId),
                 HttpMethodType.Get
             ).ConfigureAwait(false);
 
@@ -407,7 +407,7 @@ namespace Route4MeSDKLibrary.Managers
 
             var result = await GetJsonObjectFromAPIAsync<FacilityResource>(
                 facility,
-                $"{R4MEInfrastructureSettingsV5.Facilities}/{facilityId}",
+                GetResourceUrl(R4MEInfrastructureSettingsV5.Facilities, facilityId),
                 HttpMethodType.Put
             ).ConfigureAwait(false);
 
@@ -437,7 +437,7 @@ namespace Route4MeSDKLibrary.Managers
 
             var result = await GetJsonObjectFromAPIAsync<FacilityResource[]>(
                 new GenericParameters(),
-                $"{R4MEInfrastructureSettingsV5.Facilities}/{facilityId}",
+                GetResourceUrl(R4MEInfrastructureSettingsV5.Facilities, facilityId),
                 HttpMethodType.Delete
             ).ConfigureAwait(false);
 

@@ -146,7 +146,7 @@ namespace Route4MeSDKLibrary.Managers
                 resultResponse = new ResultResponse { Status = false, Code = 406 };
                 return null;
             }
-            var url = $"{R4MEInfrastructureSettingsV5.OptimizationProfiles}/{optimizationProfileId}";
+            var url = GetResourceUrl(R4MEInfrastructureSettingsV5.OptimizationProfiles, optimizationProfileId);
             var response = GetJsonObjectFromAPI<OptimizationProfileResponse>(new GenericParameters(),
                 url,
                 HttpMethodType.Get, false, true,
@@ -163,7 +163,7 @@ namespace Route4MeSDKLibrary.Managers
         public async Task<Tuple<OptimizationProfile, ResultResponse>> GetOptimizationProfileByIdAsync(string optimizationProfileId)
         {
             if (string.IsNullOrWhiteSpace(optimizationProfileId)) throw new ArgumentNullException(nameof(optimizationProfileId));
-            var url = $"{R4MEInfrastructureSettingsV5.OptimizationProfiles}/{optimizationProfileId}";
+            var url = GetResourceUrl(R4MEInfrastructureSettingsV5.OptimizationProfiles, optimizationProfileId);
             var result = await GetJsonObjectFromAPIAsync<OptimizationProfileResponse>(new GenericParameters(),
                 url,
                 HttpMethodType.Get,
@@ -231,7 +231,7 @@ namespace Route4MeSDKLibrary.Managers
                 return null;
             }
             if (request == null) throw new ArgumentNullException(nameof(request));
-            var url = $"{R4MEInfrastructureSettingsV5.OptimizationProfiles}/{optimizationProfileId}";
+            var url = GetResourceUrl(R4MEInfrastructureSettingsV5.OptimizationProfiles, optimizationProfileId);
             var response = GetJsonObjectFromAPI<OptimizationProfileResponse>(request,
                 url,
                 HttpMethodType.Put, null, false, true,
@@ -250,7 +250,7 @@ namespace Route4MeSDKLibrary.Managers
         {
             if (string.IsNullOrWhiteSpace(optimizationProfileId)) throw new ArgumentNullException(nameof(optimizationProfileId));
             if (request == null) throw new ArgumentNullException(nameof(request));
-            var url = $"{R4MEInfrastructureSettingsV5.OptimizationProfiles}/{optimizationProfileId}";
+            var url = GetResourceUrl(R4MEInfrastructureSettingsV5.OptimizationProfiles, optimizationProfileId);
             var result = await GetJsonObjectFromAPIAsync<OptimizationProfileResponse>(request,
                 url,
                 HttpMethodType.Put,
@@ -276,7 +276,7 @@ namespace Route4MeSDKLibrary.Managers
                 resultResponse = new ResultResponse { Status = false, Code = 406 };
                 return false;
             }
-            var url = $"{R4MEInfrastructureSettingsV5.OptimizationProfiles}/{optimizationProfileId}";
+            var url = GetResourceUrl(R4MEInfrastructureSettingsV5.OptimizationProfiles, optimizationProfileId);
             var response = GetJsonObjectFromAPI<dynamic>(new GenericParameters(),
                 url,
                 HttpMethodType.Delete, false, true,
@@ -293,7 +293,7 @@ namespace Route4MeSDKLibrary.Managers
         public async Task<Tuple<bool, ResultResponse>> DeleteOptimizationProfileAsync(string optimizationProfileId)
         {
             if (string.IsNullOrWhiteSpace(optimizationProfileId)) throw new ArgumentNullException(nameof(optimizationProfileId));
-            var url = $"{R4MEInfrastructureSettingsV5.OptimizationProfiles}/{optimizationProfileId}";
+            var url = GetResourceUrl(R4MEInfrastructureSettingsV5.OptimizationProfiles, optimizationProfileId);
             var result = await GetJsonObjectFromAPIAsync<dynamic>(new GenericParameters(),
                 url,
                 HttpMethodType.Delete,
