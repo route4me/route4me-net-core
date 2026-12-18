@@ -1309,6 +1309,21 @@ namespace Route4MeSDK
         [Obsolete("The method is obsolete, use the method ReoptimizeRoute instead.")]
         public bool ResequenceReoptimizeRoute(Dictionary<string, string> roParames, out string errorString)
         {
+            if (roParames == null)
+            {
+                errorString = "Route parameters are required.";
+                return false;
+            }
+
+            foreach (var key in new[] { "route_id", "disable_optimization", "optimize" })
+            {
+                if (!roParames.ContainsKey(key))
+                {
+                    errorString = "Missing route parameter: " + key;
+                    return false;
+                }
+            }
+
             var request = new RouteParametersQuery
             {
                 RouteId = roParames["route_id"],
