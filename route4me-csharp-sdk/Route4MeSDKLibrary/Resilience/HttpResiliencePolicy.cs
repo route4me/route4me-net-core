@@ -71,7 +71,11 @@ namespace Route4MeSDKLibrary.Resilience
                         var exponentialDelay = Route4MeConfig.RetryInitialDelay
                             .TotalMilliseconds * Math.Pow(2, retryAttempt - 1);
 
-                        var jitter = (_jitterer.NextDouble() * 0.4) - 0.2;
+                        double jitter;
+                        lock (_jitterer)
+                        {
+                            jitter = (_jitterer.NextDouble() * 0.4) - 0.2;
+                        }
                         var delayWithJitter = exponentialDelay * (1 + jitter);
 
                         return TimeSpan.FromMilliseconds(delayWithJitter);
@@ -100,7 +104,11 @@ namespace Route4MeSDKLibrary.Resilience
                     {
                         var exponentialDelay = Route4MeConfig.RetryInitialDelay
                             .TotalMilliseconds * Math.Pow(2, retryAttempt - 1);
-                        var jitter = (_jitterer.NextDouble() * 0.4) - 0.2;
+                        double jitter;
+                        lock (_jitterer)
+                        {
+                            jitter = (_jitterer.NextDouble() * 0.4) - 0.2;
+                        }
                         var delayWithJitter = exponentialDelay * (1 + jitter);
                         return TimeSpan.FromMilliseconds(delayWithJitter);
                     },
