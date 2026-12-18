@@ -1,6 +1,12 @@
 [
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/OperationalAssessmentDeviceTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.OperationalAssessmentDeviceTests",
+    "expected": 41
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/OperationalAssessmentAffiliateTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.OperationalAssessmentAffiliateTests",
     "expected": 43
