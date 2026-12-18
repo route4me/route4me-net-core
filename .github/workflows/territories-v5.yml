@@ -1,0 +1,116 @@
+name: Offline V5 territories checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/territories-v5.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/TerritoryManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Territories/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Territories/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Territory.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Territories/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/TerritoriesV5Tests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  territories-v5:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Verify V5 territories and invoke the example in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~TerritoriesV5Tests --logger 'trx;LogFileName=territories-v5.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/territories-v5.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'EmptyFiltersAreOmitted(0)',
+            'EmptyFiltersAreOmitted(1)',
+            'EmptyFiltersAreOmitted(2)',
+            'EmptyFiltersAreOmitted(3)',
+            'AllFiltersUseInvariantValues(0)',
+            'AllFiltersUseInvariantValues(1)',
+            'AllFiltersUseInvariantValues(2)',
+            'AllFiltersUseInvariantValues(3)',
+            'EachOptionalFilterRetainsItsExplicitValue(0)',
+            'EachOptionalFilterRetainsItsExplicitValue(1)',
+            'EachOptionalFilterRetainsItsExplicitValue(2)',
+            'EachOptionalFilterRetainsItsExplicitValue(3)',
+            'EachOptionalFilterRetainsItsExplicitValue(4)',
+            'EachOptionalFilterRetainsItsExplicitValue(5)',
+            'EachOptionalFilterRetainsItsExplicitValue(6)',
+            'EachOptionalFilterRetainsItsExplicitValue(7)',
+            'EachOptionalFilterRetainsItsExplicitValue(8)',
+            'EachOptionalFilterRetainsItsExplicitValue(9)',
+            'EachOptionalFilterRetainsItsExplicitValue(10)',
+            'EachOptionalFilterRetainsItsExplicitValue(11)',
+            'EachOptionalFilterRetainsItsExplicitValue(12)',
+            'EachOptionalFilterRetainsItsExplicitValue(13)',
+            'EachOptionalFilterRetainsItsExplicitValue(14)',
+            'EachOptionalFilterRetainsItsExplicitValue(15)',
+            'EachOptionalFilterRetainsItsExplicitValue(16)',
+            'EachOptionalFilterRetainsItsExplicitValue(17)',
+            'TypedResponsePreservesShapePrecisionAndAbsentValues(0)',
+            'TypedResponsePreservesShapePrecisionAndAbsentValues(1)',
+            'EmptyAndNullCollectionsKeepTheirShape(0)',
+            'EmptyAndNullCollectionsKeepTheirShape(1)',
+            'EmptyAndNullCollectionsKeepTheirShape(2)',
+            'EmptyAndNullCollectionsKeepTheirShape(3)',
+            'EmptyAndNullCollectionsKeepTheirShape(4)',
+            'EmptyAndNullCollectionsKeepTheirShape(5)',
+            'EmptyAndNullCollectionsKeepTheirShape(6)',
+            'EmptyAndNullCollectionsKeepTheirShape(7)',
+            'MalformedResponsesReturnTheExistingError(0)',
+            'MalformedResponsesReturnTheExistingError(1)',
+            'MalformedResponsesReturnTheExistingError(2)',
+            'MalformedResponsesReturnTheExistingError(3)',
+            'HttpFailuresCannotBecomeTerritoryResults(0)',
+            'HttpFailuresCannotBecomeTerritoryResults(1)',
+            'HttpFailuresCannotBecomeTerritoryResults(2)',
+            'HttpFailuresCannotBecomeTerritoryResults(3)',
+            'ExamplePassesAllFiltersAndPrintsTypedResults(0)',
+            'ExamplePassesAllFiltersAndPrintsTypedResults(1)',
+            'ExampleAcceptsAnEmptyCollection(0)',
+            'ExampleAcceptsAnEmptyCollection(1)',
+            'InvalidExampleArgumentsSendNoRequest(0)',
+            'InvalidExampleArgumentsSendNoRequest(1)',
+            'InvalidExampleArgumentsSendNoRequest(2)',
+            'InvalidExampleArgumentsSendNoRequest(3)',
+            'InvalidExampleArgumentsSendNoRequest(4)',
+            'InvalidExampleArgumentsSendNoRequest(5)',
+            'InvalidExampleArgumentsSendNoRequest(6)',
+            'InvalidExampleArgumentsSendNoRequest(7)',
+            'InvalidExampleArgumentsSendNoRequest(8)',
+            'InvalidExampleArgumentsSendNoRequest(9)',
+            'InvalidExampleArgumentsSendNoRequest(10)',
+            'InvalidExampleArgumentsSendNoRequest(11)',
+            'HelpSendsNoRequest',
+            'MissingKeySendsNoRequest',
+            'ExampleFailureIsNonzeroAndDoesNotPrintCredentials(0)',
+            'ExampleFailureIsNonzeroAndDoesNotPrintCredentials(1)',
+            'ExampleFailureIsNonzeroAndDoesNotPrintCredentials(2)',
+            'ExampleFailureIsNonzeroAndDoesNotPrintCredentials(3)'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 66 V5 territory cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
