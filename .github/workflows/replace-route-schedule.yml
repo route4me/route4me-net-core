@@ -1,0 +1,77 @@
+name: Offline replace route schedule
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/replace-route-schedule.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/ScheduleReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/ReplaceRouteScheduleBodyRequest.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataContractResolver.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/ReplaceRouteScheduleExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Schedules/REPLACE_ROUTE_SCHEDULE.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ReplaceRouteSchedule*Tests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  replace-route-schedule:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Verify replacement response compatibility in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~ReplaceRouteScheduleTests --logger 'trx;LogFileName=replace-route-schedule.trx' --results-directory TestResults
+          $testExit = $LASTEXITCODE
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/replace-route-schedule.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $passed = @($tests | Where-Object outcome -eq 'Passed').Count
+          "Replacement regression cases: $passed passed / $($tests.Count) discovered." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          if ($testExit -ne 0) { exit $testExit }
+          $expected = @()
+          foreach ($kind in 0..1) { $expected += "ReplacementPreservesNestedText($kind)", "ReplacementPreservesArraysAndRequest($kind)" }
+          foreach ($scenario in 0..11) { $expected += "ReplacementAbsentDataMatchesOriginal($scenario)" }
+          foreach ($scenario in 0..7) { $expected += "ReplacementInvalidBodyKeepsErrors($scenario)" }
+          foreach ($scenario in 0..3) { $expected += "ReplacementHttpErrorsMatchOriginal($scenario)", "ReplacementOtherContentMatchesOriginal($scenario)", "AsyncReplacementRemainsUnchanged($scenario)" }
+          foreach ($scenario in 0..3) { $expected += "ReplacementExampleReturnsOnlyCount($scenario)" }
+          foreach ($scenario in 0..5) { $expected += "ReplacementExampleRejectsUnconfirmedResult($scenario)" }
+          foreach ($scenario in 0..7) { $expected += "ReplacementExampleRejectsInvalidInput($scenario)" }
+          $expected += 'ReplacementExampleHelpNeedsNoKey', 'ReplacementExampleMissingKeySendsNothing'
+          if ($tests.Count -ne 56 -or $expected.Count -ne 56) { throw 'Expected fifty-six replacement cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  replacement-quality:
+    # The standard quality workflow targets master; this dependency PR also needs hosted checks.
+    name: Offline replacement quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
