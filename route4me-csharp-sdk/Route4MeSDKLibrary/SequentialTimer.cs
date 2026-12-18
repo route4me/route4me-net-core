@@ -16,7 +16,16 @@ namespace Route4MeSDKLibrary
         {
             _callback = callback;
             _timeout = timeout;
-            _timer = new Timer(OnTick, null, _timeout, Timeout.InfiniteTimeSpan);
+            _timer = new Timer(OnTick, null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            try
+            {
+                _timer.Change(_timeout, Timeout.InfiniteTimeSpan);
+            }
+            catch
+            {
+                _timer.Dispose();
+                throw;
+            }
         }
 
         public void Dispose()
