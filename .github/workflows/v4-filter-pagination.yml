@@ -1,0 +1,46 @@
+name: Offline V4 filter pagination checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v4-filter-pagination.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/AddressBookGroupParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/V4FilterPaginationTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  v4-filter-pagination:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check public filtered-search bodies and existing query contracts offline
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~V4FilterPaginationTests --logger 'trx;LogFileName=v4-filter-pagination.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/v4-filter-pagination.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $cases = @{
+            FilterSearchAddsOnlyUnambiguousPositiveBodyPagination = 32
+            OtherOperationsUsingTheSameModelStayUnchanged = 8
+            SearchKeepsResponseAndErrorParsing = 6
+            NullInputKeepsItsSynchronousFailure = 2
+            PublicSerializationMetadataAndStandaloneJsonStayUnchanged = 3
+          }
+          if ($tests.Count -ne 51) { throw 'Expected all 51 V4 filter pagination and compatibility cases.' }
+          foreach ($method in $cases.Keys) {
+            foreach ($scenario in 0..($cases[$method] - 1)) {
+              $name = "$method($scenario)"
+              if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+                throw "Expected $name to run and pass exactly once."
+              }
+            }
+          }

@@ -4245,12 +4245,15 @@ namespace Route4MeSDK
             AddressBookGroupParameters addressBookGroupParameters, out string errorString)
         {
             addressBookGroupParameters.PrepareForSerialization();
-            var response = GetJsonObjectFromAPI<AddressBookContactsResponse>(addressBookGroupParameters,
-                R4MEInfrastructureSettings.AddressBook,
-                HttpMethodType.Post,
-                out errorString);
+            if (!TryCreateAddressBookFilterContent(addressBookGroupParameters, out var content, out errorString))
+                return null;
 
-            return response;
+            using (content)
+            {
+                return GetJsonObjectFromAPI<AddressBookContactsResponse>(addressBookGroupParameters,
+                    R4MEInfrastructureSettings.AddressBook,
+                    HttpMethodType.Post, content, false, false, out errorString);
+            }
         }
 
         /// <summary>
@@ -4261,9 +4264,62 @@ namespace Route4MeSDK
         public Task<Tuple<AddressBookContactsResponse, string>> SearchAddressBookContactsByFilterAsync(AddressBookGroupParameters addressBookGroupParameters)
         {
             addressBookGroupParameters.PrepareForSerialization();
-            return GetJsonObjectFromAPIAsync<AddressBookContactsResponse>(addressBookGroupParameters,
-                R4MEInfrastructureSettings.AddressBook,
-                HttpMethodType.Post);
+            if (!TryCreateAddressBookFilterContent(addressBookGroupParameters, out var content, out var errorString))
+                return Task.FromResult(new Tuple<AddressBookContactsResponse, string>(null, errorString));
+
+            return SearchAddressBookContactsByFilterWithContentAsync(addressBookGroupParameters, content);
+        }
+
+        private async Task<Tuple<AddressBookContactsResponse, string>> SearchAddressBookContactsByFilterWithContentAsync(
+            AddressBookGroupParameters parameters, HttpContent content)
+        {
+            using (content)
+            {
+                return await GetJsonObjectFromAPIAsync<AddressBookContactsResponse>(parameters,
+                    R4MEInfrastructureSettings.AddressBook,
+                    HttpMethodType.Post, content, false, false).ConfigureAwait(false);
+            }
+        }
+
+        private static bool TryCreateAddressBookFilterContent(AddressBookGroupParameters parameters,
+            out HttpContent content, out string errorString)
+        {
+            content = null;
+            errorString = string.Empty;
+            try
+            {
+                // Keep zero/default omission and caller-supplied query keys unchanged. The shared model
+                // remains query-only for pagination on every other operation.
+                var keys = parameters.ParametersCollection.AllKeys;
+                var includeOffset = parameters.Offset > 0 &&
+                    !keys.Any(key => string.Equals(key, "offset", StringComparison.OrdinalIgnoreCase));
+                var includeLimit = parameters.Limit > 0 &&
+                    !keys.Any(key => string.Equals(key, "limit", StringComparison.OrdinalIgnoreCase));
+                if (!includeOffset && !includeLimit) return true;
+
+                // This sealed contract emits fields/filter. Append members without rewriting their JSON.
+                var json = R4MeUtils.SerializeObjectToJson(parameters);
+                var pagination = new StringBuilder();
+                if (includeOffset)
+                    pagination.Append(",\"offset\":").Append(parameters.Offset.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (includeLimit)
+                    pagination.Append(",\"limit\":").Append(parameters.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                content = new StringContent(json.Insert(json.LastIndexOf('}'), pagination.ToString()));
+                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+                return true;
+            }
+            catch (HttpListenerException e)
+            {
+                errorString = e.Message + " --- ";
+            }
+            catch (Exception e)
+            {
+                // Match the existing request serializer's error mapping in the shared transport.
+                errorString = e is AggregateException ? e.InnerException.Message : e.Message;
+            }
+            content?.Dispose();
+            content = null;
+            return false;
         }
 
         /// <summary>
