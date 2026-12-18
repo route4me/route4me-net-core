@@ -1,6 +1,12 @@
 [
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/GeocodingSynchronizationContextTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.GeocodingSynchronizationContextTests",
+    "expected": 14
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/ResourceIdUrlTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.ResourceIdUrlTests",
     "expected": 14
