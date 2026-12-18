@@ -1,0 +1,39 @@
+name: Offline address-book mapping workloads
+
+on:
+  pull_request:
+    paths:
+      - 'benchmarks/AddressBookSearch/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/AddressBookContact.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/SearchAddressBookLocationResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/HttpClientHolderManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - '.github/workflows/address-search-workloads.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  address-search-workload-correctness:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the isolated workload
+        run: dotnet build benchmarks/AddressBookSearch --configuration Release -p:RunAnalyzers=false -p:RunAnalyzersDuringBuild=false -p:TreatWarningsAsErrors=true
+      - name: Verify address search behavior
+        shell: pwsh
+        run: |
+          $lines = dotnet run --no-build --configuration Release --project benchmarks/AddressBookSearch -- --verify
+          if ($LASTEXITCODE -ne 0) { $lines; exit $LASTEXITCODE }
+          $expected = 'Verified 108 public searches across the mapping matrix and compatibility controls.'
+          if (@($lines | Where-Object { $_ -eq $expected }).Count -ne 1) { throw 'Missing verified address search results.' }
+          $lines
