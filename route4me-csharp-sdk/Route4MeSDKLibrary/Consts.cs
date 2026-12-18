@@ -104,6 +104,9 @@ namespace Route4MeSDK
         public const string RoutesList = MainHost + "/routes/list";
         public const string Routes51 = MainHost51 + "/routes";
 
+        /// <summary>The V5 route-export endpoint template for one route.</summary>
+        public const string RouteExport = MainHost + "/route-export/{routeId}/export";
+
         public const string RoutesDuplicate = MainHost + "/routes/duplicate";
         public const string RoutesDelete = MainHost + "/routes/delete";
         public const string RoutesMerge = MainHost + "/routes/merge";
