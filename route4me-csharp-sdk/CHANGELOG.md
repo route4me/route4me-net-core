@@ -1,6 +1,12 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+### Added
+- `OperationalAssessmentReportSettingsManager.CreateOrUpdateReportSettings[Async]` posts the supplied bare JSON object, and `DeleteReportSettings[Async]` resets a user's custom settings to defaults. Both return response objects with unknown fields intact, throw for HTTP/JSON failures, and do not retry writes automatically. Explicitly invoked examples and 28 additional offline cases cover both operations.
+- `OperationalAssessmentReportSettingsManager.GetReportSettings` and `GetReportSettingsAsync` read a user's settings from the Operational Assessment API with header authentication. Optional response values remain nullable, and service timestamps are returned as integers.
+- A callable report-settings example reports only availability; the offline regression cohort compiles and exercises the same example source.
+
 ## [v8.14.1] - 2026-03-04
 ### Fixed
 - **Route custom data API (V5)**: corrected endpoint URLs to match the V5 API specification

@@ -1,5 +1,9 @@
 # Route4Me Route Optimization SaaS C# SDK (.net core framework)
 
+### Operational Assessment report settings
+
+Use `OperationalAssessmentReportSettingsManager` to read settings, create or update the supplied settings object, or reset custom settings to defaults. Sync and async methods use an Operational Assessment API key in a header. See the [callable examples and request/response guide](Route4MeSDKTest/Examples/OperationalAssessment/REPORT_SETTINGS.md); the write examples run only when explicitly invoked.
+
 ### What does Route4Me do?
 In layman's terms Route4Me solves complex variations of the [traveling salesman problem](https://blog.route4me.com/traveling-salesman-problem/) and the [vehicle routing problem](https://blog.route4me.com/vehicle-routing-problems-real-life-solutions/). In more technical terms, Route4Me solves HP-hard logistics problems that span several mathematical and scientific disciplines such as industrial engineering, operations research, algorithmic graph theory, computational geometry, combinatorial optimization, fleet management, field service management, [telematics](https://telematics.route4me.com/).
 
