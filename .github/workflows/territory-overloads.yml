@@ -1,0 +1,37 @@
+name: Offline territory overload compatibility
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/territory-overloads.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/TerritoryZone.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/TerritoryOverloadTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  territory-overloads:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory territory overload tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.TerritoryOverloadTests' --logger 'trx;LogFileName=territory-overloads.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/territory-overloads.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('SyncTerritoryQueryReturnsFullModel', 'AsyncTerritoryQueryReturnsFullModel', 'SyncTerritoryQueryPreservesEmptyResults', 'AsyncTerritoryQueryPreservesEmptyResults', 'LegacySyncQueryKeepsTerritoryZoneResult', 'LegacyAsyncQueryKeepsAvoidanceZoneResult')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all six territory overload tests to run.' }
+          foreach ($case in $expected) {
+            $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+            if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+          }
