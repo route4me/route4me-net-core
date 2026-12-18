@@ -1,0 +1,54 @@
+name: Offline focused API operation examples
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/other-operation-examples.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/OrderManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/SchedulesManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/OptimizationProfileManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Orders/BatchDeleteOrdersRequest.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/Schedules/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/OptimizationProfiles/**'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/OtherOperations/**'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/OtherApiOperationsExamplesTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  other-operation-examples:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example project without running its other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the compiled examples with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~OtherApiOperationsExamplesTests --logger 'trx;LogFileName=other-operation-examples.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/other-operation-examples.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @()
+          foreach ($method in @('BatchDeletePreservesIdsAndSynchronousResponse', 'MasterRoutePreservesExplicitServerSyncChoice', 'ProfilePreservesExplicitDefaultChoice', 'DeleteAcknowledgementKeepsExistingHttpSemantics', 'QueuedMasterCreationCanHaveNoData')) {
+            $expected += "${method}(False)", "${method}(True)"
+          }
+          foreach ($operation in 0..2) { $expected += "HttpErrorsKeepTheirResultResponse($operation,False)", "HttpErrorsKeepTheirResultResponse($operation,True)" }
+          $expected += 0..7 | ForEach-Object { "InvalidInputsDoNotSendARequest($_)" }
+          $expected += 0..2 | ForEach-Object { "MissingCredentialsDoNotSendARequest($_)" }
+          $expected += 'MissingProfileDataRemainsMissing', 'ExistingBatchDeleteReturnTypesRemainDistinct'
+          if ($expected.Count -ne 29 -or $tests.Count -ne $expected.Count) { throw 'Expected all 29 focused API operation example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
