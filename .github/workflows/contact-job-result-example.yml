@@ -1,0 +1,75 @@
+name: Offline contact job result example
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/contact-job-result-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/StatusResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/ContactJobResultExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/JOB_RESULT.md'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/ContactJobResultExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  contact-job-result:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the real example project without running other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Verify job-result reads and the compiled example with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.ContactJobResultExampleTests' --logger 'trx;LogFileName=contact-job-result.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/contact-job-result.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $groups = @{ Wire = 4; State = 4; Http = 4; Unavailable = 3; Identifier = 6; Sdk = 3 }
+          $expected = @(
+            foreach ($group in $groups.GetEnumerator()) {
+              foreach ($scenario in 0..($group.Value - 1)) {
+                foreach ($mode in 0..1) { "$($group.Key)_${scenario}_${mode}" }
+              }
+            }
+            'MissingKeyMakesNoRequest(0)'
+            'MissingKeyMakesNoRequest(1)'
+            foreach ($scenario in 0..11) { "InvalidInputMakesNoRequest($scenario)" }
+            'HelpNeedsNoKeyOrRequest'
+          )
+          if ($tests.Count -ne 63 -or $expected.Count -ne 63) { throw 'Expected all 63 job-result example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
+
+  contact-job-result-quality:
+    # The standard quality workflow targets master; this dependency PR needs the same hosted checks.
+    if: github.base_ref != 'master'
+    name: Offline contact job result example quality
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build with analyzers
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
