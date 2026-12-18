@@ -37,14 +37,33 @@ jobs:
             'NewtonsoftGetDisposesStreamAfterSuccess',
             'DataContractGetDisposesStreamAfterInvalidJson',
             'NewtonsoftGetDisposesStreamAfterInvalidJson',
-            'StringGetPreservesResponseAndDisposesStream'
+            'StringGetPreservesResponseAndDisposesStream',
+            'RouteGet_ContextFree', 'RouteGet_Context', 'OptimizationGet_Scheduler',
+            'OptimizationGet_ContextFree', 'RouteGet_ContextFailure'
           )
           foreach ($parser in 0..1) {
             foreach ($body in 0..2) { $expected += "SyncTyped_${parser}_${body}" }
             $expected += "SyncReadFailure_${parser}", "SyncHttpFailure_${parser}", "SyncSendFailure_${parser}", "SyncRaw_${parser}"
           }
-          if ($tests.Count -ne 19 -or $expected.Count -ne 19) { throw 'Expected all nineteen response stream tests to run.' }
+          if ($tests.Count -ne 24 -or $expected.Count -ne 24) { throw 'Expected all 24 GET regression cases to run.' }
           foreach ($case in $expected) {
             $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
             if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
           }
+
+  response-stream-quality:
+    name: Offline legacy GET quality
+    if: github.base_ref != 'master'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore dependencies
+        run: dotnet restore route4me-csharp-sdk/Route4MeSDK.sln
+      - name: Check code formatting
+        run: dotnet format route4me-csharp-sdk/Route4MeSDK.sln --verify-no-changes --verbosity diagnostic
+      - name: Build the solution
+        run: dotnet build route4me-csharp-sdk/Route4MeSDK.sln --configuration Release --no-restore /p:TreatWarningsAsErrors=true
