@@ -47,6 +47,9 @@ namespace Route4MeSDK
         public const string MarkAddressDeparted = MainHost + "/api/route/mark_address_departed.php";
         public const string MarkAddressVisited = MainHost + "/actions/address/update_address_visited.php";
 
+        /// <summary>The legacy address autocomplete endpoint.</summary>
+        public const string Autocomplete = MainHost + "/autocomplete.php";
+
         public const string Geocoder = MainHost + "/api/geocoder.php";
         public const string FastGeocoder = MainHost + "/actions/upload/json-geocode.php";
         public const string SaveGeocodedAddresses = MainHost + "/api/address_book/save_geocoded.php";
