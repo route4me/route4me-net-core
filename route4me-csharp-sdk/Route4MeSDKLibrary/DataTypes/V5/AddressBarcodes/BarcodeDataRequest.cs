@@ -26,25 +26,69 @@ namespace Route4MeSDK.DataTypes.V5
         ///     Latitude
         /// </summary>
         [DataMember(Name = "lat", EmitDefaultValue = false)]
-        public double Latitude { get; set; }
+        public double Latitude
+        {
+            get => _latitude;
+            set
+            {
+                _latitude = value;
+                HasLatitude = true;
+            }
+        }
+
+        private double _latitude;
+        internal bool HasLatitude { get; private set; }
 
         /// <summary>
         ///     Longitude
         /// </summary>
         [DataMember(Name = "lan", EmitDefaultValue = false)]
-        public double Longitude { get; set; }
+        public double Longitude
+        {
+            get => _longitude;
+            set
+            {
+                _longitude = value;
+                HasLongitude = true;
+            }
+        }
+
+        private double _longitude;
+        internal bool HasLongitude { get; private set; }
 
         /// <summary>
         ///     Date
         /// </summary>
         [DataMember(Name = "timestamp_date", EmitDefaultValue = false)]
-        public long TimestampDate { get; set; }
+        public long TimestampDate
+        {
+            get => _timestampDate;
+            set
+            {
+                _timestampDate = value;
+                HasTimestampDate = true;
+            }
+        }
+
+        private long _timestampDate;
+        internal bool HasTimestampDate { get; private set; }
 
         /// <summary>
         ///     UTC data
         /// </summary>
         [DataMember(Name = "timestamp_utc", EmitDefaultValue = false)]
-        public long TimestampUtc { get; set; }
+        public long TimestampUtc
+        {
+            get => _timestampUtc;
+            set
+            {
+                _timestampUtc = value;
+                HasTimestampUtc = true;
+            }
+        }
+
+        private long _timestampUtc;
+        internal bool HasTimestampUtc { get; private set; }
 
         /// <summary>
         ///     Scanned at
