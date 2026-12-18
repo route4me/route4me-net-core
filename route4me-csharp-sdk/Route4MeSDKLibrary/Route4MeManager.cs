@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -3818,12 +3819,19 @@ namespace Route4MeSDK
         public AddressBookContact UpdateAddressBookContact(AddressBookContact contact, List<string> updatableProperties,
             out string errorString)
         {
+            if (contact?.AddressId == null)
+            {
+                errorString = "A contact ID is required for a partial update";
+                return null;
+            }
+
             var myDynamicClass = new Route4MeDynamicClass();
             myDynamicClass.CopyPropertiesFromClass(contact, updatableProperties, out _);
+            myDynamicClass.DynamicProperties["address_id"] = contact.AddressId.Value;
 
             var jsonString = JSON.ToJSON(myDynamicClass.DynamicProperties);
 
-            var genParams = new GenericParameters();
+            var genParams = new AddressBookParameters { AddressId = contact.AddressId.Value.ToString(CultureInfo.InvariantCulture) };
 
             var content = new StringContent(jsonString, Encoding.UTF8, "application/json");
 
@@ -3847,12 +3855,18 @@ namespace Route4MeSDK
         [Obsolete("The method is obsolete, use the method AddressBookContactsManagerV5.UpdateAddressBookContactAsync instead.")]
         public Task<Tuple<AddressBookContact, string>> UpdateAddressBookContactAsync(AddressBookContact contact, List<string> updatableProperties)
         {
+            if (contact?.AddressId == null)
+            {
+                return Task.FromResult(Tuple.Create<AddressBookContact, string>(null, "A contact ID is required for a partial update"));
+            }
+
             var myDynamicClass = new Route4MeDynamicClass();
             myDynamicClass.CopyPropertiesFromClass(contact, updatableProperties, out _);
+            myDynamicClass.DynamicProperties["address_id"] = contact.AddressId.Value;
 
             var jsonString = JSON.ToJSON(myDynamicClass.DynamicProperties);
 
-            var genParams = new GenericParameters();
+            var genParams = new AddressBookParameters { AddressId = contact.AddressId.Value.ToString(CultureInfo.InvariantCulture) };
 
             var content = new StringContent(jsonString, Encoding.UTF8, "application/json");
 
@@ -3875,7 +3889,7 @@ namespace Route4MeSDK
         {
             errorString = "";
 
-            if (initialContact == null || initialContact == contact)
+            if (initialContact == null || contact == null)
             {
                 errorString = "The initial and modified contacts should not be null";
                 return null;
@@ -3884,10 +3898,9 @@ namespace Route4MeSDK
             var updatableContactProperties = R4MeUtils
                 .GetPropertiesWithDifferentValues(contact, initialContact, out errorString);
 
-            updatableContactProperties.Add("AddressId");
-
             if (updatableContactProperties.Count > 0)
             {
+                updatableContactProperties.Add(nameof(AddressBookContact.AddressId));
                 var dynamicContactProperties = new Route4MeDynamicClass();
 
                 dynamicContactProperties.CopyPropertiesFromClass(contact, updatableContactProperties,
@@ -3922,7 +3935,7 @@ namespace Route4MeSDK
         {
             string errorString;
 
-            if (initialContact == null || initialContact == contact)
+            if (initialContact == null || contact == null)
             {
                 errorString = "The initial and modified contacts should not be null";
                 return Task.FromResult(new Tuple<AddressBookContact, string>(null, errorString));
@@ -3931,10 +3944,9 @@ namespace Route4MeSDK
             var updatableContactProperties = R4MeUtils
                 .GetPropertiesWithDifferentValues(contact, initialContact, out errorString);
 
-            updatableContactProperties.Add("AddressId");
-
             if (updatableContactProperties.Count > 0)
             {
+                updatableContactProperties.Add(nameof(AddressBookContact.AddressId));
                 var dynamicContactProperties = new Route4MeDynamicClass();
 
                 dynamicContactProperties.CopyPropertiesFromClass(contact, updatableContactProperties,
