@@ -494,6 +494,36 @@ namespace Route4MeSDKLibrary.Managers
         }
 
         /// <summary>
+        /// Delete route schedule items and return the route-schedule associations in the response.
+        /// </summary>
+        /// <param name="routeId">Route ID, encoded as one path segment when necessary.</param>
+        /// <param name="resultResponse">Failed response.</param>
+        /// <returns>The returned associations, not a count of deleted items.</returns>
+        /// <remarks>The existing DeleteRouteScheduleItems method retains its status-only contract.</remarks>
+        public RouteScheduleList DeleteRouteScheduleItemsWithDetails(string routeId, out ResultResponse resultResponse)
+        {
+            return GetJsonObjectFromAPI<RouteScheduleList>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RouteSchedules + $"/{routeId}/items",
+                HttpMethodType.Delete, null, false, true,
+                out resultResponse, serializeBodyWithNewtonJson: true);
+        }
+
+        /// <summary>
+        /// Delete route schedule items and return the route-schedule associations in the response.
+        /// </summary>
+        /// <param name="routeId">Route ID, encoded as one path segment when necessary.</param>
+        /// <returns>The returned associations and any failed response.</returns>
+        /// <remarks>The existing DeleteRouteScheduleItemsAsync method retains its status-only contract.</remarks>
+        public async Task<Tuple<RouteScheduleList, ResultResponse>> DeleteRouteScheduleItemsWithDetailsAsync(string routeId)
+        {
+            var result = await GetJsonObjectFromAPIAsync<RouteScheduleList>(new GenericParameters(),
+                R4MEInfrastructureSettingsV5.RouteSchedules + $"/{routeId}/items",
+                HttpMethodType.Delete, null, true, false,
+                serializeBodyWithNewtonJson: true).ConfigureAwait(false);
+            return new Tuple<RouteScheduleList, ResultResponse>(result.Item1, result.Item2);
+        }
+
+        /// <summary>
         /// Get the Route Schedule preview
         /// </summary>
         /// <param name="routeId">Route ID</param>
