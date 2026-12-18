@@ -1,6 +1,12 @@
 [
   {
     "project": "Route4MeSDKUnitTest",
+    "source": "Tests/StopDetectionTests.cs",
+    "fixture": "Route4MeSDKUnitTest.Tests.StopDetectionTests",
+    "expected": 14
+  },
+  {
+    "project": "Route4MeSDKUnitTest",
     "source": "Tests/OperationalAssessmentReportSettingsWriteTests.cs",
     "fixture": "Route4MeSDKUnitTest.Tests.OperationalAssessmentReportSettingsWriteTests",
     "expected": 28
