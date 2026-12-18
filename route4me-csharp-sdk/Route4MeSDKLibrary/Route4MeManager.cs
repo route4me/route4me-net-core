@@ -1,11 +1,13 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 using fastJSON;
@@ -49,6 +51,8 @@ namespace Route4MeSDK
     {
         #region Fields
 
+        private static readonly object TelematicsRegistrationClientLock = new object();
+        private static HttpClient _telematicsRegistrationClient;
         private readonly string _mApiKey;
         private readonly ILogger _mLogger;
 
@@ -6154,6 +6158,107 @@ namespace Route4MeSDK
             return GetJsonObjectFromAPIAsync<TelematicsRegisterMemberResponse>(vendorParams,
                 R4MEInfrastructureSettings.TelematicsRegisterHost,
                 HttpMethodType.Get);
+        }
+
+        /// <summary>Registers the specified member for telematics using bearer authentication.</summary>
+        /// <param name="memberId">The positive ID of the member to register.</param>
+        /// <param name="errorString">Empty on a parsed successful response; a diagnostic on validation, HTTP or response failure.</param>
+        /// <returns>The existing registration DTO, or null when no registration object is returned or the request fails.</returns>
+        /// <remarks>
+        /// This operation can register a member despite using GET. The API key is sent only in the authorization header.
+        /// Requests are not retried or redirected. The returned API token is sensitive and must not be logged.
+        /// </remarks>
+        public TelematicsRegisterMemberResponse RegisterTelematicsMemberById(long memberId, out string errorString)
+        {
+            Func<Task<Tuple<TelematicsRegisterMemberResponse, string>>> operation =
+                () => RegisterTelematicsMemberByIdAsync(memberId);
+            var pending = SynchronizationContext.Current == null && TaskScheduler.Current == TaskScheduler.Default
+                ? operation()
+                : Task.Run(operation);
+            var result = pending.GetAwaiter().GetResult();
+            errorString = result.Item2;
+            return result.Item1;
+        }
+
+        /// <summary>Asynchronously registers the specified member for telematics using bearer authentication.</summary>
+        /// <param name="memberId">The positive ID of the member to register.</param>
+        /// <param name="cancellationToken">Cancels the request and response download.</param>
+        /// <returns>The existing registration DTO and an empty error on parsed success, or null and a diagnostic on failure.</returns>
+        /// <remarks>
+        /// This operation can register a member despite using GET. The API key is sent only in the authorization header.
+        /// Requests are not retried or redirected. The returned API token is sensitive and must not be logged.
+        /// A successful JSON null response retains the existing null DTO and empty-error convention.
+        /// </remarks>
+        public async Task<Tuple<TelematicsRegisterMemberResponse, string>> RegisterTelematicsMemberByIdAsync(long memberId,
+            CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                if (memberId <= 0)
+                    return TelematicsRegistrationFailure("Member ID must be positive.");
+                if (string.IsNullOrWhiteSpace(_mApiKey) || _mApiKey.Any(value => char.IsWhiteSpace(value) || char.IsControl(value)))
+                    return TelematicsRegistrationFailure("A Route4Me API key is required.");
+
+                cancellationToken.ThrowIfCancellationRequested();
+                var endpoint = R4MEInfrastructureSettings.TelematicsRegisterHost +
+                    "?member_id=" + memberId.ToString(CultureInfo.InvariantCulture);
+                using (var request = new HttpRequestMessage(HttpMethod.Get, endpoint))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _mApiKey);
+                    request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                    var factory = Route4MeConfig.HttpMessageHandlerFactory;
+                    var handler = factory?.Invoke();
+                    if (factory != null && handler == null)
+                        return TelematicsRegistrationFailure("Telematics registration request failed.");
+
+                    using (var customClient = handler == null ? null :
+                        HttpClientHolderManager.CreateNoRedirectClient(true, handler))
+                    {
+                        var client = customClient ?? GetTelematicsRegistrationClient();
+                        // Buffered completion keeps timeout and cancellation active through the full response.
+                        using (var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                        {
+                            if (!response.IsSuccessStatusCode)
+                                return TelematicsRegistrationFailure("Telematics registration request failed (HTTP " +
+                                    ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + ").");
+
+                            try
+                            {
+                                var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                                return Tuple.Create(stream.ReadObject<TelematicsRegisterMemberResponse>(), string.Empty);
+                            }
+                            catch (Exception)
+                            {
+                                return TelematicsRegistrationFailure("Telematics registration response could not be read.");
+                            }
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return TelematicsRegistrationFailure("Telematics registration request was canceled or timed out.");
+            }
+            catch (Exception)
+            {
+                return TelematicsRegistrationFailure("Telematics registration request failed.");
+            }
+        }
+
+        private static HttpClient GetTelematicsRegistrationClient()
+        {
+            lock (TelematicsRegistrationClientLock)
+            {
+                if (_telematicsRegistrationClient == null)
+                    _telematicsRegistrationClient = HttpClientHolderManager.CreateNoRedirectClient(true, new HttpClientHandler());
+                return _telematicsRegistrationClient;
+            }
+        }
+
+        private static Tuple<TelematicsRegisterMemberResponse, string> TelematicsRegistrationFailure(string error)
+        {
+            return Tuple.Create((TelematicsRegisterMemberResponse)null, error);
         }
 
         /// <summary>

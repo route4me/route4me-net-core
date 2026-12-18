@@ -67,7 +67,12 @@ namespace Route4MeSDKLibrary
 
         internal static HttpClient CreateNoRedirectClient()
         {
-            var handler = Route4MeConfig.HttpMessageHandlerFactory?.Invoke() ?? new HttpClientHandler();
+            return CreateNoRedirectClient(false, null);
+        }
+
+        internal static HttpClient CreateNoRedirectClient(bool disableCookies, HttpMessageHandler handler)
+        {
+            handler = handler ?? Route4MeConfig.HttpMessageHandlerFactory?.Invoke() ?? new HttpClientHandler();
             try
             {
                 var transport = handler;
@@ -76,6 +81,7 @@ namespace Route4MeSDKLibrary
 
                 // Also supports SocketsHttpHandler on runtimes where it is available.
                 transport?.GetType().GetProperty("AllowAutoRedirect")?.SetValue(transport, false);
+                if (disableCookies) transport?.GetType().GetProperty("UseCookies")?.SetValue(transport, false);
                 return new HttpClient(handler) { Timeout = Route4MeConfig.HttpTimeout };
             }
             catch
