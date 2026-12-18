@@ -2384,22 +2384,7 @@ namespace Route4MeSDK
             {
                 var memberCapabilities = GetMemberCapabilities(actualApiKey, out errorString);
 
-                if (actualApiKey == demoApiKey || memberCapabilities == null) return false;
-
-                var commercialSubscription = memberCapabilities
-                    .GetType()
-                    .GetProperties()
-                    .FirstOrDefault(x => x.Name == "Commercial");
-
-                if (commercialSubscription == null) return false;
-
-                if (commercialSubscription.GetValue(memberCapabilities).GetType() != typeof(bool)) return false;
-
-                var isCommercial = (bool)commercialSubscription.GetValue(memberCapabilities);
-
-                if (!isCommercial) return false;
-
-                return true;
+                return actualApiKey != demoApiKey && memberCapabilities?.Commercial == true;
             }
             catch (Exception ex)
             {
@@ -2420,22 +2405,8 @@ namespace Route4MeSDK
             {
                 var memberCapabilities = await GetMemberCapabilitiesAsync(actualApiKey).ConfigureAwait(false);
 
-                if (actualApiKey == demoApiKey || memberCapabilities.Item1 == null) return new Tuple<bool, string>(false, memberCapabilities.Item2);
-
-                var commercialSubscription = memberCapabilities
-                    .GetType()
-                    .GetProperties()
-                    .FirstOrDefault(x => x.Name == "Commercial");
-
-                if (commercialSubscription == null) return new Tuple<bool, string>(false, memberCapabilities.Item2);
-
-                if (commercialSubscription.GetValue(memberCapabilities).GetType() != typeof(bool)) return new Tuple<bool, string>(false, memberCapabilities.Item2);
-
-                var isCommercial = (bool)commercialSubscription.GetValue(memberCapabilities);
-
-                if (!isCommercial) return new Tuple<bool, string>(false, memberCapabilities.Item2);
-
-                return new Tuple<bool, string>(true, memberCapabilities.Item2);
+                var isCommercial = actualApiKey != demoApiKey && memberCapabilities.Item1?.Commercial == true;
+                return new Tuple<bool, string>(isCommercial, memberCapabilities.Item2);
             }
             catch (Exception ex)
             {
