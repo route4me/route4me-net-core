@@ -734,6 +734,17 @@ namespace Route4MeSDK.DataTypes
         /// </summary>
         [DataMember(Name = "use_customer_importance", EmitDefaultValue = false)]
         public bool? UseCustomerImportance { get; set; }
+
+        /// <summary>
+        /// Route custom data that the optimization writes onto every route it creates.
+        /// A flat map: at most 100 keys, a key of 1 to 50 characters, a value of up to 255 characters,
+        /// and 8192 bytes in all.
+        /// <para>On an optimization update, a sent map replaces the stored one and an empty map removes it.
+        /// Null is not sent and keeps the stored map.</para>
+        /// <para>Route updates ignore this field: set a route's own custom data through the V5 route custom data API.</para>
+        /// </summary>
+        [DataMember(Name = "custom_data", EmitDefaultValue = false)]
+        public Dictionary<string, string> CustomData { get; set; }
     }
 
     /// <summary>
