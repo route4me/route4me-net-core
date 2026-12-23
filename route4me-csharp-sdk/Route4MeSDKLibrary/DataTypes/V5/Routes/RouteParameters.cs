@@ -683,6 +683,23 @@ namespace Route4MeSDK.DataTypes.V5
         /// </summary>
         [DataMember(Name = "use_customer_importance", EmitDefaultValue = false)]
         public bool? UseCustomerImportance { get; set; }
+
+        /// <summary>
+        ///     Route custom data for an optimization: keys and values that every route the optimization
+        ///     makes gets as its route custom data (read it with GET /api/v5.0/routes/{route_id}/custom-data).
+        ///     Used on optimization requests and responses only: it is always null on routes, and route
+        ///     updates do not apply it. To change the custom data of a route, use
+        ///     <see cref="Route4MeSDKLibrary.Managers.RouteCustomDataManagerV5" />.
+        ///     <para>
+        ///         The API stores values as text, skips keys whose value is null, and limits the number of keys,
+        ///         the length of keys and values and the total size.
+        ///         On an optimization update, null sends nothing and keeps the optimization's map; an empty
+        ///         dictionary removes it. Parameters read from an existing optimization carry its map: set it
+        ///         to null before reusing them for a new optimization, or the new routes get the same map.
+        ///     </para>
+        /// </summary>
+        [DataMember(Name = "custom_data", EmitDefaultValue = false)]
+        public Dictionary<string, string> CustomData { get; set; }
     }
 
     /// <summary>
