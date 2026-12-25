@@ -1,0 +1,95 @@
+name: Offline vehicle track example checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/vehicle-track-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehicleTrackReadResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/VehiclePointResponseReader.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Vehicles/VehicleTrackResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Vehicles/VehicleTracking/VehicleTrackExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/VehicleTrackExampleTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  vehicle-track-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner without executing it
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the vehicle track example in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~VehicleTrackExampleTests --logger 'trx;LogFileName=vehicle-track-example.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/vehicle-track-example.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'ExplicitCommandReadsOnlyTheVehicleTrack',
+            'BothReadersPreserveEveryTrackField(0)',
+            'BothReadersPreserveEveryTrackField(1)',
+            'BothReadersPreserveEveryTrackField(2)',
+            'BothReadersPreserveEveryTrackField(3)',
+            'LegacyFieldsKeepPrecedenceIncludingNull(0)',
+            'LegacyFieldsKeepPrecedenceIncludingNull(1)',
+            'MalformedPayloadReturnsTheExistingErrorShape(0)',
+            'MalformedPayloadReturnsTheExistingErrorShape(1)',
+            'MalformedPayloadReturnsTheExistingErrorShape(2)',
+            'MalformedPayloadReturnsTheExistingErrorShape(3)',
+            'HttpFailureReturnsTheExistingErrorShape(0)',
+            'HttpFailureReturnsTheExistingErrorShape(1)',
+            'StandaloneSerializationKeepsItsExistingFieldNames(0)',
+            'StandaloneSerializationKeepsItsExistingFieldNames(1)',
+            'StandaloneSerializationKeepsItsExistingFieldNames(2)',
+            'PublicSerializationMetadataRemainsUnchanged',
+            'InheritedStateMatchesTheOriginalReader(0)',
+            'InheritedStateMatchesTheOriginalReader(1)',
+            'TrailingMalformedInputReturnsAnError(0)',
+            'TrailingMalformedInputReturnsAnError(1)',
+            'TrailingMalformedInputReturnsAnError(2)',
+            'TrailingMalformedInputReturnsAnError(3)',
+            'MalformedMappedAliasesCannotReplaceLegacyValues(0)',
+            'MalformedMappedAliasesCannotReplaceLegacyValues(1)',
+            'EmptyAndNullResponsesKeepTheirShape(0)',
+            'EmptyAndNullResponsesKeepTheirShape(1)',
+            'EmptyAndNullResponsesKeepTheirShape(2)',
+            'EmptyAndNullResponsesKeepTheirShape(3)',
+            'EmptyAndNullResponsesKeepTheirShape(4)',
+            'EmptyAndNullResponsesKeepTheirShape(5)',
+            'EmptyAndNullResponsesKeepTheirShape(6)',
+            'EmptyAndNullResponsesKeepTheirShape(7)',
+            'EmptyAndNullResponsesKeepTheirShape(8)',
+            'EmptyAndNullResponsesKeepTheirShape(9)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(0)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(1)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(2)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(3)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(4)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(5)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(6)',
+            'EnvelopeBehaviorMatchesTheOriginalReader(7)',
+            'HelpDoesNotSendARequest',
+            'InvalidArgumentsDoNotSendARequest(0)',
+            'InvalidArgumentsDoNotSendARequest(1)',
+            'InvalidArgumentsDoNotSendARequest(2)',
+            'InvalidArgumentsDoNotSendARequest(3)',
+            'MissingApiKeyDoesNotSendARequest',
+            'FailedRequestReturnsNonzeroWithoutPrintingCredentials'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all 50 vehicle track example and response cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
