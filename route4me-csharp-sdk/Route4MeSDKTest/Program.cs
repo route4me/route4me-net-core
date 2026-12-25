@@ -9,6 +9,12 @@ namespace Route4MeSDKTest
         [Obsolete]
         static void Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "route-status")
+            {
+                Environment.ExitCode = RouteStatusExample.Run(args);
+                return;
+            }
+
             var examples = new Route4MeExamples();
 
             // Available values for the variable executeOption:
