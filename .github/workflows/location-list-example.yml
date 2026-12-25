@@ -1,0 +1,40 @@
+name: Offline location list example
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/location-list-example.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/Locations/LocationListExample.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Program.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/LocationListExampleTests.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/LocationManagerV5.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  location-list-example:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example runner
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Run the location list example offline
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~LocationListExampleTests --logger 'trx;LogFileName=locations.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$results = Get-Content -Raw TestResults/locations.trx
+          $tests = @($results.TestRun.Results.UnitTestResult)
+          $expected = 'ReadsOnePageOfLocations', 'EmptyPageShowsZeroLocations', 'RejectedRequestReturnsFailure', 'MissingKeyMakesNoRequest'
+          if ($tests.Count -ne $expected.Count) { throw 'Expected four tests.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to pass once."
+            }
+          }
