@@ -4868,7 +4868,7 @@ namespace Route4MeSDK
 
             string bodyJson = R4MeUtils.SerializeObjectToJson(dynamicOrderProperties.DynamicProperties, true);
 
-            HttpContent content = new StringContent(bodyJson);
+            HttpContent content = new StringContent(bodyJson, Encoding.UTF8, "application/json");
             content.Headers.Add("x-api-key", _mApiKey);
 
             return GetJsonObjectFromAPI<Order>(urlParams, R4MEInfrastructureSettings.Order,
