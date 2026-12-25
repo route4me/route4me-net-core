@@ -5860,6 +5860,11 @@ namespace Route4MeSDK
         /// <param name="avoidanceZoneQuery"> >The AvoidanceZoneQuery type object as the query parameters </param>
         /// <param name="errorString"> out: Error as string </param>
         /// <returns> The teritories </returns>
+        /// <remarks>
+        ///     This legacy overload returns TerritoryZone[], while the asynchronous AvoidanceZoneQuery
+        ///     overload returns AvoidanceZone[]. Use TerritoryQuery with both methods for matching
+        ///     TerritoryZone[] results, including the optional Addresses and Orders fields.
+        /// </remarks>
         public TerritoryZone[] GetTerritories(AvoidanceZoneQuery avoidanceZoneQuery, out string errorString)
         {
             return GetJsonObjectFromAPI<TerritoryZone[]>(avoidanceZoneQuery,
@@ -5888,6 +5893,11 @@ namespace Route4MeSDK
         /// </summary>
         /// <param name="avoidanceZoneQuery"> >The AvoidanceZoneQuery type object as the query parameters </param>
         /// <returns> The teritories </returns>
+        /// <remarks>
+        ///     This legacy return type is preserved for compatibility. AvoidanceZone contains the
+        ///     common territory fields but does not expose Addresses or Orders. Use the TerritoryQuery
+        ///     overload for TerritoryZone[] results matching the synchronous territory methods.
+        /// </remarks>
         public Task<Tuple<AvoidanceZone[], string>> GetTerritoriesAsync(AvoidanceZoneQuery avoidanceZoneQuery)
         {
             return GetJsonObjectFromAPIAsync<AvoidanceZone[]>(avoidanceZoneQuery,
