@@ -1,0 +1,57 @@
+name: Offline address book read examples
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/address-book-read-examples.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/AddressBookContactsManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/Route4MeManagerBase.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Consts.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Utils.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/GenericParameters.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/QueryTypes/V5/AddressBookContact/**'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/AddressBookContact/**'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/AddressBookReadExamples.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKTest/Examples/API5/AddressBookContact/README.md'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/AddressBookReadExamplesTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  address-book-read-examples:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build the example project without running its other examples
+        run: dotnet build route4me-csharp-sdk/Route4MeSDKTest/Route4MeSDKTest.csproj --configuration Release
+      - name: Invoke the compiled GET examples with in-memory transport
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~AddressBookReadExamplesTests --logger 'trx;LogFileName=address-book-read-examples.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/address-book-read-examples.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @()
+          foreach ($method in @('ReadsUseTheExistingGetContract', 'EmptyCollectionsRemainEmpty', 'MalformedJsonKeepsTheSdkError', 'NullResponsesRemainNull', 'MissingCredentialsDoNotSendARequest')) {
+            foreach ($operation in 0..2) { $expected += "${method}($operation,False)", "${method}($operation,True)" }
+          }
+          foreach ($operation in 0..2) {
+            foreach ($asynchronous in @('False', 'True')) {
+              $expected += "HttpErrorsAreNotSuccessfulReads($operation,$asynchronous,False)", "HttpErrorsAreNotSuccessfulReads($operation,$asynchronous,True)"
+            }
+          }
+          foreach ($operation in 0..1) { $expected += "OmittedSearchDoesNotAddAQueryFilter($operation,False)", "OmittedSearchDoesNotAddAQueryFilter($operation,True)" }
+          foreach ($operation in 0..1) { $expected += "AllDisplayIsPassedUnchanged($operation,False)", "AllDisplayIsPassedUnchanged($operation,True)" }
+          foreach ($scenario in 0..3) { $expected += "InvalidInputsDoNotSendARequest($scenario,False)", "InvalidInputsDoNotSendARequest($scenario,True)" }
+          if ($expected.Count -ne 58 -or $tests.Count -ne $expected.Count) { throw 'Expected all 58 address book read example cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
