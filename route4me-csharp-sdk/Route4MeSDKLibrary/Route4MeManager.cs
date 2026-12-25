@@ -2523,7 +2523,7 @@ namespace Route4MeSDK
                 {
                     {attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath)},
                     {new StringContent(strUpdateType), "strUpdateType"},
-                    {new StringContent(noteContents), "strNoteContents"}
+                    {new StringContent(noteContents ?? string.Empty), "strNoteContents"}
                 };
             }
             else
@@ -2579,7 +2579,7 @@ namespace Route4MeSDK
                 {
                     {attachmentStreamContent, "strFilename", Path.GetFileName(attachmentFilePath)},
                     {new StringContent(strUpdateType), "strUpdateType"},
-                    {new StringContent(noteContents), "strNoteContents"}
+                    {new StringContent(noteContents ?? string.Empty), "strNoteContents"}
                 };
             }
             else
@@ -2635,12 +2635,12 @@ namespace Route4MeSDK
                     Path.GetFileName(noteParameters.StrFileName));
             }
 
-            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
-            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
+            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType ?? string.Empty), "strUpdateType");
+            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents ?? string.Empty), "strNoteContents");
 
             if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
                 foreach (var customNote in noteParameters.CustomNoteTypes)
-                    multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
+                    multipartFormDataContent.Add(new StringContent(customNote.Value ?? string.Empty), customNote.Key);
 
             HttpContent httpContent = multipartFormDataContent;
 
@@ -2685,12 +2685,12 @@ namespace Route4MeSDK
                     Path.GetFileName(noteParameters.StrFileName));
             }
 
-            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType), "strUpdateType");
-            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents), "strNoteContents");
+            multipartFormDataContent.Add(new StringContent(noteParameters.ActivityType ?? string.Empty), "strUpdateType");
+            multipartFormDataContent.Add(new StringContent(noteParameters.StrNoteContents ?? string.Empty), "strNoteContents");
 
             if (noteParameters.CustomNoteTypes != null && noteParameters.CustomNoteTypes.Count > 0)
                 foreach (var customNote in noteParameters.CustomNoteTypes)
-                    multipartFormDataContent.Add(new StringContent(customNote.Value), customNote.Key);
+                    multipartFormDataContent.Add(new StringContent(customNote.Value ?? string.Empty), customNote.Key);
 
             HttpContent httpContent = multipartFormDataContent;
 
