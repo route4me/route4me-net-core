@@ -32,11 +32,8 @@ namespace Route4MeSDK.DataTypes.V5
                 case JTokenType.Object:
                     return token.ToObject<Dictionary<string, string>>();
 
-                // case JTokenType.Array:
-                //     var arr = token.ToObject<Dictionary<string, string>[]>();
-                //     if (arr == null || arr.Length == 0)
-                //         return null;
-                //     return arr[0];
+                case JTokenType.Array:
+                    return token.First?.ToObject<Dictionary<string, string>>();
 
                 default:
                     return null;

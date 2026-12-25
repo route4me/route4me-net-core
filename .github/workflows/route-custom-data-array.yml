@@ -1,0 +1,59 @@
+name: Offline route custom data array regression
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/route-custom-data-array.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteCustomDataArrayConverter.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/Route.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/V5/Routes/RouteFilterResponse.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Managers/RouteManagerV5.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/RouteCustomDataArrayTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  route-custom-data-array:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Verify route custom data arrays in memory
+        shell: pwsh
+        run: |
+          dotnet test route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj --configuration Release --filter FullyQualifiedName~RouteCustomDataArrayTests --logger 'trx;LogFileName=route-custom-data-array.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$result = Get-Content -Raw -LiteralPath TestResults/route-custom-data-array.trx
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @(
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,0)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,1)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,2)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,3)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,4)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,5)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,6)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(False,7)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,0)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,1)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,2)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,3)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,4)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,5)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,6)',
+            'CustomDataShapesPreserveDocumentedFirstEntry(True,7)',
+            'PublicRouteReadsRetainArrayCustomData(False,False)',
+            'PublicRouteReadsRetainArrayCustomData(False,True)',
+            'PublicRouteReadsRetainArrayCustomData(True,False)',
+            'PublicRouteReadsRetainArrayCustomData(True,True)'
+          )
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all twenty route custom data cases.' }
+          foreach ($name in $expected) {
+            if (@($tests | Where-Object { $_.testName -eq $name -and $_.outcome -eq 'Passed' }).Count -ne 1) {
+              throw "Expected $name to run and pass exactly once."
+            }
+          }
