@@ -5539,7 +5539,10 @@ namespace Route4MeSDK
         {
             var request = new GeocodingRequest();
 
-            var json = "{\"optimization_problem_id\":" + tempOptimizationProblemID + "}";
+            var json = R4MeUtils.SerializeObjectToJson(new Dictionary<string, string>
+            {
+                { "optimization_problem_id", tempOptimizationProblemID }
+            });
             HttpContent content = new StringContent(json);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
@@ -5566,7 +5569,10 @@ namespace Route4MeSDK
         {
             var request = new GeocodingRequest();
 
-            var json = "{\"optimization_problem_id\":" + tempOptimizationProblemID + "}";
+            var json = R4MeUtils.SerializeObjectToJson(new Dictionary<string, string>
+            {
+                { "optimization_problem_id", tempOptimizationProblemID }
+            });
             HttpContent content = new StringContent(json);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
 
