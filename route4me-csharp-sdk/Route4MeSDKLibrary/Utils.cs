@@ -370,7 +370,7 @@ namespace Route4MeSDK
                 return null;
             }
 
-            var regexPattern = @"\d{2}\:[0-2][0-9]\:[0-6][0-9]";
+            var regexPattern = @"\A[0-9]{2}:[0-2][0-9]:[0-6][0-9]\z";
             var regex = new Regex(regexPattern);
             var match = regex.Match(ddhhmm);
 
