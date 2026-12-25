@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Net.Http;
+using System.Text;
 using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
@@ -457,13 +459,11 @@ namespace Route4MeSDKLibrary.Managers
                 request = new GetLocationTypesRequest();
             }
 
-            var result = GetJsonObjectFromAPI<LocationTypeCollection>(
-                new GenericParameters(),
-                R4MEInfrastructureSettingsV5.LocationTypes,
-                HttpMethodType.Get,
-                out resultResponse);
-
-            return result;
+            using (var content = CreateLocationTypesContent(request))
+            {
+                return GetJsonObjectWithGetBody<LocationTypeCollection>(
+                    request, R4MEInfrastructureSettingsV5.LocationTypes, content, out resultResponse);
+            }
         }
 
         /// <summary>
@@ -478,12 +478,22 @@ namespace Route4MeSDKLibrary.Managers
                 request = new GetLocationTypesRequest();
             }
 
-            var result = await GetJsonObjectFromAPIAsync<LocationTypeCollection>(
-                new GenericParameters(),
-                R4MEInfrastructureSettingsV5.LocationTypes,
-                HttpMethodType.Get).ConfigureAwait(false);
+            using (var content = CreateLocationTypesContent(request))
+            {
+                return await GetJsonObjectWithGetBodyAsync<LocationTypeCollection>(
+                    request, R4MEInfrastructureSettingsV5.LocationTypes, content).ConfigureAwait(false);
+            }
+        }
 
-            return result;
+        private static HttpContent CreateLocationTypesContent(GetLocationTypesRequest request)
+        {
+            var filters = request.Filters;
+            if (!request.Page.HasValue && !request.PerPage.HasValue &&
+                filters?.IsParentType == null && filters?.IsChildType == null &&
+                filters?.OnlyCustomTypes == null && filters?.SearchQuery == null)
+                return null;
+
+            return new StringContent(R4MeUtils.SerializeObjectToJson(request), Encoding.UTF8, "application/json");
         }
 
         /// <summary>
