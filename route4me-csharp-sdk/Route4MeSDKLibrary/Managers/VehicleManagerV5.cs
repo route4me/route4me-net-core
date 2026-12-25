@@ -6,6 +6,9 @@ using System.Threading.Tasks;
 
 using Microsoft.Extensions.Logging;
 
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.QueryTypes;
@@ -1406,9 +1409,13 @@ namespace Route4MeSDKLibrary.Managers
 
             var capProfId = capacityProfileParams.VehicleCapacityProfileId;
 
-            capacityProfileParams.VehicleCapacityProfileId = null;
-
-            var updateBodyJsonString = R4MeUtils.SerializeObjectToJson(capacityProfileParams, true);
+            var body = JObject.FromObject(capacityProfileParams, JsonSerializer.Create(new JsonSerializerSettings
+            {
+                NullValueHandling = NullValueHandling.Ignore,
+                ContractResolver = new DataContractResolver()
+            }));
+            body.Remove("vehicle_capacity_profile_id");
+            var updateBodyJsonString = body.ToString(Formatting.None);
 
             var content = new StringContent(updateBodyJsonString, Encoding.UTF8, "application/json");
 
@@ -1451,9 +1458,13 @@ namespace Route4MeSDKLibrary.Managers
 
             var capProfId = capacityProfileParams.VehicleCapacityProfileId;
 
-            capacityProfileParams.VehicleCapacityProfileId = null;
-
-            var updateBodyJsonString = R4MeUtils.SerializeObjectToJson(capacityProfileParams, true);
+            var body = JObject.FromObject(capacityProfileParams, JsonSerializer.Create(new JsonSerializerSettings
+            {
+                NullValueHandling = NullValueHandling.Ignore,
+                ContractResolver = new DataContractResolver()
+            }));
+            body.Remove("vehicle_capacity_profile_id");
+            var updateBodyJsonString = body.ToString(Formatting.None);
 
             var content = new StringContent(updateBodyJsonString, Encoding.UTF8, "application/json");
 

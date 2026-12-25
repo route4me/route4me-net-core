@@ -3510,10 +3510,9 @@ namespace Route4MeSDK
         public AddressBookContact[] GetAddressBookLocation(AddressBookParameters addressBookParameters, out uint total,
             out string errorString)
         {
-            if (addressBookParameters.AddressId != null && !addressBookParameters.AddressId.Contains(","))
-                addressBookParameters.AddressId += "," + addressBookParameters.AddressId;
+            var requestParameters = addressBookParameters.ForLocationLookup();
 
-            var response = GetJsonObjectFromAPI<GetAddressBookContactsResponse>(addressBookParameters,
+            var response = GetJsonObjectFromAPI<GetAddressBookContactsResponse>(requestParameters,
                 R4MEInfrastructureSettings.AddressBook,
                 HttpMethodType.Get,
                 false,
@@ -3535,10 +3534,9 @@ namespace Route4MeSDK
         /// <returns>The array of the address book contacts</returns>
         public async Task<Tuple<AddressBookContact[], uint, string>> GetAddressBookLocationAsync(AddressBookParameters addressBookParameters)
         {
-            if (addressBookParameters.AddressId != null && !addressBookParameters.AddressId.Contains(","))
-                addressBookParameters.AddressId += "," + addressBookParameters.AddressId;
+            var requestParameters = addressBookParameters.ForLocationLookup();
 
-            var response = await GetJsonObjectFromAPIAsync<GetAddressBookContactsResponse>(addressBookParameters,
+            var response = await GetJsonObjectFromAPIAsync<GetAddressBookContactsResponse>(requestParameters,
                 R4MEInfrastructureSettings.AddressBook,
                 HttpMethodType.Get,
                 null,
