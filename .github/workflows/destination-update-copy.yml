@@ -1,0 +1,37 @@
+name: Offline destination update copying
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/destination-update-copy.yml'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/Route4MeManager.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKLibrary/DataTypes/Internal/Requests/UpdateRouteDestinationRequest.cs'
+      - 'route4me-csharp-sdk/Route4MeSDKUnitTest/Tests/DestinationUpdateCopyTests.cs'
+
+permissions:
+  contents: read
+
+jobs:
+  destination-update-copy:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run the in-memory destination update tests
+        shell: pwsh
+        run: |
+          $project = 'route4me-csharp-sdk/Route4MeSDKUnitTest/Route4MeSDKUnitTest.csproj'
+          dotnet test $project --configuration Release --filter 'FullyQualifiedName~Route4MeSDKUnitTest.Tests.DestinationUpdateCopyTests' --logger 'trx;LogFileName=destination-update-copy.trx' --results-directory TestResults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$result = Get-Content -Raw -LiteralPath 'TestResults/destination-update-copy.trx'
+          $tests = @($result.TestRun.Results.UnitTestResult)
+          $expected = @('SyncRouteDestinationCopiesAddressProperties', 'AsyncRouteDestinationCopiesAddressProperties', 'SyncOptimizationDestinationCopiesAddressProperties', 'AsyncOptimizationDestinationCopiesAddressProperties')
+          if ($tests.Count -ne $expected.Count) { throw 'Expected all four destination update tests to run.' }
+          foreach ($case in $expected) {
+            $matching = @($tests | Where-Object { $_.testName -eq $case -and $_.outcome -eq 'Passed' })
+            if ($matching.Count -ne 1) { throw "Expected $case to run and pass exactly once." }
+          }
