@@ -7,13 +7,33 @@ using Microsoft.Extensions.Logging;
 using Route4MeSDK;
 using Route4MeSDK.DataTypes.V5;
 using Route4MeSDK.DataTypes.V5.TelematicsPlatform;
-using Route4MeSDK.QueryTypes;
 using Route4MeSDK.QueryTypes.V5;
 
 namespace Route4MeSDKLibrary.Managers
 {
+    /// <summary>
+    ///     The V5 telematics connection methods. They called a mock server, not the Route4Me API, so they no
+    ///     longer send requests: each one returns null and a <see cref="ResultResponse" /> that says so.
+    /// </summary>
     public class TelematicsManagerV5 : Route4MeManagerBase
     {
+        private const string Unavailable =
+            "This method called a mock server and never worked with a real account. It no longer sends a request.";
+
+        internal const string GetConnectionsUnavailable = Unavailable;
+
+        internal const string GetConnectionUnavailable =
+            Unavailable + " Use the method Route4MeManager.GetTelematicsConnection or its async version instead.";
+
+        internal const string RegisterConnectionUnavailable =
+            Unavailable + " Use the method Route4MeManager.CreateTelematicsConnection or its async version instead.";
+
+        internal const string DeleteConnectionUnavailable =
+            Unavailable + " Use the method Route4MeManager.DeleteTelematicsConnection or its async version instead.";
+
+        internal const string UpdateConnectionUnavailable =
+            Unavailable + " Use the method Route4MeManager.UpdateTelematicsConnection or its async version instead.";
+
         public TelematicsManagerV5(string apiKey) : base(apiKey)
         {
         }
@@ -27,29 +47,24 @@ namespace Route4MeSDKLibrary.Managers
         /// <summary>
         ///     Get all registered telematics connections.
         /// </summary>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>An array of the Connection type objects</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(GetConnectionsUnavailable)]
         public Connection[] GetTelematicsConnections(out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<Connection[]>(
-                new GenericParameters(),
-                R4MEInfrastructureSettingsV5.TelematicsConnection,
-                HttpMethodType.Get,
-                out resultResponse);
+            resultResponse = CreateUnavailableResponse(GetConnectionsUnavailable);
 
-            return result;
+            return null;
         }
 
         /// <summary>
         ///     Get all registered telematics connections.
         /// </summary>
-        /// <returns>An array of the Connection type objects</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(GetConnectionsUnavailable)]
         public Task<Tuple<Connection[], ResultResponse>> GetTelematicsConnectionsAsync()
         {
-            return GetJsonObjectFromAPIAsync<Connection[]>(
-                new GenericParameters(),
-                R4MEInfrastructureSettingsV5.TelematicsConnection,
-                HttpMethodType.Get);
+            return Task.FromResult(new Tuple<Connection[], ResultResponse>(null, CreateUnavailableResponse(GetConnectionsUnavailable)));
         }
 
         /// <summary>
@@ -59,18 +74,15 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>A connection type object</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(GetConnectionUnavailable)]
         public Connection GetTelematicsConnectionByToken(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<Connection>(
-                new GenericParameters(),
-                R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
-                HttpMethodType.Get,
-                out resultResponse);
+            resultResponse = CreateUnavailableResponse(GetConnectionUnavailable);
 
-            return result;
+            return null;
         }
 
         /// <summary>
@@ -80,13 +92,11 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>A connection type object</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(GetConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> GetTelematicsConnectionByTokenAsync(ConnectionParameters connectionParams)
         {
-            return GetJsonObjectFromAPIAsync<Connection>(
-                new GenericParameters(),
-                R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
-                HttpMethodType.Get);
+            return Task.FromResult(new Tuple<Connection, ResultResponse>(null, CreateUnavailableResponse(GetConnectionUnavailable)));
         }
 
         /// <summary>
@@ -96,18 +106,15 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>A connection type object</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(RegisterConnectionUnavailable)]
         public Connection RegisterTelematicsConnection(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
-            var result = GetJsonObjectFromAPI<Connection>(
-                connectionParams,
-                R4MEInfrastructureSettingsV5.TelematicsConnection,
-                HttpMethodType.Post,
-                out resultResponse);
+            resultResponse = CreateUnavailableResponse(RegisterConnectionUnavailable);
 
-            return result;
+            return null;
         }
 
         /// <summary>
@@ -117,13 +124,11 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>A connection type object</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(RegisterConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> RegisterTelematicsConnectionAsync(ConnectionParameters connectionParams)
         {
-            return GetJsonObjectFromAPIAsync<Connection>(
-                connectionParams,
-                R4MEInfrastructureSettingsV5.TelematicsConnection,
-                HttpMethodType.Post);
+            return Task.FromResult(new Tuple<Connection, ResultResponse>(null, CreateUnavailableResponse(RegisterConnectionUnavailable)));
         }
 
         /// <summary>
@@ -133,31 +138,15 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>Removed teleamtics connection</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(DeleteConnectionUnavailable)]
         public Connection DeleteTelematicsConnection(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
-            if (connectionParams == null || (connectionParams.ConnectionToken ?? "").Length < 1)
-            {
-                resultResponse = new ResultResponse
-                {
-                    Status = false,
-                    Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {"The connection token is not specified"}}
-                    }
-                };
+            resultResponse = CreateUnavailableResponse(DeleteConnectionUnavailable);
 
-                return null;
-            }
-
-            var result = GetJsonObjectFromAPI<Connection>(new GenericParameters(),
-                R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
-                HttpMethodType.Delete,
-                out resultResponse);
-
-            return result;
+            return null;
         }
 
         /// <summary>
@@ -167,24 +156,11 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>Removed teleamtics connection</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(DeleteConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> DeleteTelematicsConnectionAsync(ConnectionParameters connectionParams)
         {
-            if (connectionParams == null || (connectionParams.ConnectionToken ?? "").Length < 1)
-            {
-                return Task.FromResult(new Tuple<Connection, ResultResponse>(null, new ResultResponse
-                {
-                    Status = false,
-                    Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {"The connection token is not specified"}}
-                    }
-                }));
-            }
-
-            return GetJsonObjectFromAPIAsync<Connection>(new GenericParameters(),
-                R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
-                HttpMethodType.Delete);
+            return Task.FromResult(new Tuple<Connection, ResultResponse>(null, CreateUnavailableResponse(DeleteConnectionUnavailable)));
         }
 
         /// <summary>
@@ -194,32 +170,15 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>Updated teleamtics connection</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(UpdateConnectionUnavailable)]
         public Connection UpdateTelematicsConnection(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
-            if (connectionParams == null || (connectionParams.ConnectionToken ?? "").Length < 1)
-            {
-                resultResponse = new ResultResponse
-                {
-                    Status = false,
-                    Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {"The connection token is not specified"}}
-                    }
-                };
+            resultResponse = CreateUnavailableResponse(UpdateConnectionUnavailable);
 
-                return null;
-            }
-
-            var result = GetJsonObjectFromAPI<Connection>(
-                connectionParams,
-                R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
-                HttpMethodType.Put,
-                out resultResponse);
-
-            return result;
+            return null;
         }
 
         /// <summary>
@@ -229,27 +188,25 @@ namespace Route4MeSDKLibrary.Managers
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>Updated teleamtics connection</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(UpdateConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> UpdateTelematicsConnectionAsync(ConnectionParameters connectionParams)
         {
-            if (connectionParams == null || (connectionParams.ConnectionToken ?? "").Length < 1)
-            {
-                return Task.FromResult(new Tuple<Connection, ResultResponse>(null, new ResultResponse
-                {
-                    Status = false,
-                    Messages = new Dictionary<string, string[]>
-                    {
-                        {"Error", new[] {"The connection token is not specified"}}
-                    }
-                }));
-            }
-
-            return GetJsonObjectFromAPIAsync<Connection>(
-                connectionParams,
-                R4MEInfrastructureSettingsV5.TelematicsConnection + "/" + connectionParams.ConnectionToken,
-                HttpMethodType.Put);
+            return Task.FromResult(new Tuple<Connection, ResultResponse>(null, CreateUnavailableResponse(UpdateConnectionUnavailable)));
         }
 
         #endregion
+
+        private static ResultResponse CreateUnavailableResponse(string message)
+        {
+            return new ResultResponse
+            {
+                Status = false,
+                Messages = new Dictionary<string, string[]>
+                {
+                    {"Error", new[] {message}}
+                }
+            };
+        }
     }
 }

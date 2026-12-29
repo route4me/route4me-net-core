@@ -191,6 +191,10 @@ namespace Route4MeSDK
 
         #region Telematics Platform
 
+        /// <summary>
+        ///     Address of a mock server, not of the Route4Me API. The SDK sends no requests to it. This constant
+        ///     and the telematics constants below, which start with it, are kept for compatibility only.
+        /// </summary>
         public const string StagingHost = "https://virtserver.swaggerhub.com/Route4Me/telematics-gateway/1.0.0";
 
         public const string TelematicsConnection = StagingHost + "/connections";
