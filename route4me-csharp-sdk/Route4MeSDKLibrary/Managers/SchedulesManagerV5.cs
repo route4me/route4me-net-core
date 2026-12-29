@@ -461,36 +461,34 @@ namespace Route4MeSDKLibrary.Managers
         }
 
         /// <summary>
-        /// Delete the specified route schedule.
+        /// Delete the schedules of the specified route. The route is kept.
         /// </summary>
+        /// <remarks>
+        /// Does the same as <see cref="DeleteRouteSchedule"/>. Earlier versions sent the request to
+        /// a different address, which deleted the route itself.
+        /// </remarks>
         /// <param name="routeId">Route ID</param>
         /// <param name="resultResponse">Failed response</param>
-        /// <returns>Status response</returns>
+        /// <returns>Status response of <see cref="DeleteRouteSchedule"/></returns>
+        [Obsolete("The method is obsolete, use the method DeleteRouteSchedule instead.")]
         public StatusResponse DeleteRouteScheduleItems(string routeId, out ResultResponse resultResponse)
         {
-            var response = GetJsonObjectFromAPI<StatusResponse>(new GenericParameters(),
-                R4MEInfrastructureSettingsV5.RouteSchedules + $"/{routeId}" + "/items",
-                HttpMethodType.Delete, null, false, true,
-                out resultResponse, serializeBodyWithNewtonJson: true);
-
-            return response;
+            return DeleteRouteSchedule(routeId, out resultResponse);
         }
 
         /// <summary>
-        /// Delete the specified route schedule.
+        /// Delete the schedules of the specified route. The route is kept.
         /// </summary>
+        /// <remarks>
+        /// Does the same as <see cref="DeleteRouteScheduleAsync"/>. Earlier versions sent the request to
+        /// a different address, which deleted the route itself.
+        /// </remarks>
         /// <param name="routeId">Route ID</param>
-        /// <returns>Status response</returns>
-        public async Task<Tuple<StatusResponse, ResultResponse>> DeleteRouteScheduleItemsAsync(string routeId)
+        /// <returns>Status response of <see cref="DeleteRouteScheduleAsync"/></returns>
+        [Obsolete("The method is obsolete, use the method DeleteRouteScheduleAsync instead.")]
+        public Task<Tuple<StatusResponse, ResultResponse>> DeleteRouteScheduleItemsAsync(string routeId)
         {
-            var result = await GetJsonObjectFromAPIAsync<StatusResponse>(new GenericParameters(),
-                R4MEInfrastructureSettingsV5.RouteSchedules + $"/{routeId}" + "/items",
-                HttpMethodType.Delete,
-                null,
-                true,
-                false, serializeBodyWithNewtonJson: true).ConfigureAwait(false);
-
-            return new Tuple<StatusResponse, ResultResponse>(result.Item1, result.Item2);
+            return DeleteRouteScheduleAsync(routeId);
         }
 
         /// <summary>
