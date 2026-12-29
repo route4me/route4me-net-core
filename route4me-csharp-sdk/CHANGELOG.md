@@ -5,6 +5,8 @@ All notable changes to this project will be documented in this file.
 ### Added
 - **Route custom data on optimizations**: `RouteParameters.CustomData` (V4 and V5, `Dictionary<string, string>`), sent as `parameters.custom_data` when an optimization is created or updated. Every route the optimization makes gets the map as its route custom data (`GET /api/v5.0/routes/{route_id}/custom-data`), and reading the optimization returns it. The API stores values as text and skips keys whose value is null. Not sent when left unset, so an update keeps the optimization's map; an empty dictionary removes it. Parameters read from an existing optimization carry its map. Used on optimizations only: it is always null on routes
   - Example: `OptimizationWithCustomData`
+### Deprecated
+- **Telematics connections (V5)**: `GetTelematicsConnections`, `GetTelematicsConnectionByToken`, `RegisterTelematicsConnection`, `DeleteTelematicsConnection`, `UpdateTelematicsConnection` and their `Async` versions in `TelematicsManagerV5` and `Route4MeManagerV5` called a mock server and never worked with a real account. They no longer send requests and return null and a `ResultResponse` with `Status = false` and a message. To get, create, update or delete one connection use the V4 methods `Route4MeManager.GetTelematicsConnection`, `CreateTelematicsConnection`, `UpdateTelematicsConnection` and `DeleteTelematicsConnection`
 
 ## [v8.14.1] - 2026-03-04
 ### Fixed

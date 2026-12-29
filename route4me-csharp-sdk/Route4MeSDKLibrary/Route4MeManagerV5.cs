@@ -2270,8 +2270,9 @@ namespace Route4MeSDK
         /// <summary>
         ///     Get all registered telematics connections.
         /// </summary>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>An array of the Connection type objects</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(TelematicsManagerV5.GetConnectionsUnavailable)]
         public Connection[] GetTelematicsConnections(out ResultResponse resultResponse)
         {
             return _telematicsManager.GetTelematicsConnections(out resultResponse);
@@ -2280,7 +2281,8 @@ namespace Route4MeSDK
         /// <summary>
         ///     Get all registered telematics connections.
         /// </summary>
-        /// <returns>An array of the Connection type objects</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(TelematicsManagerV5.GetConnectionsUnavailable)]
         public Task<Tuple<Connection[], ResultResponse>> GetTelematicsConnectionsAsync()
         {
             return _telematicsManager.GetTelematicsConnectionsAsync();
@@ -2293,8 +2295,9 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>A connection type object</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(TelematicsManagerV5.GetConnectionUnavailable)]
         public Connection GetTelematicsConnectionByToken(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
@@ -2308,7 +2311,8 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>A connection type object</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(TelematicsManagerV5.GetConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> GetTelematicsConnectionByTokenAsync(ConnectionParameters connectionParams)
         {
             return _telematicsManager.GetTelematicsConnectionByTokenAsync(connectionParams);
@@ -2321,8 +2325,9 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>A connection type object</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(TelematicsManagerV5.RegisterConnectionUnavailable)]
         public Connection RegisterTelematicsConnection(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
@@ -2336,7 +2341,8 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>A connection type object</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(TelematicsManagerV5.RegisterConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> RegisterTelematicsConnectionAsync(ConnectionParameters connectionParams)
         {
             return _telematicsManager.RegisterTelematicsConnectionAsync(connectionParams);
@@ -2349,8 +2355,9 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>Removed teleamtics connection</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(TelematicsManagerV5.DeleteConnectionUnavailable)]
         public Connection DeleteTelematicsConnection(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
@@ -2364,7 +2371,8 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>Removed teleamtics connection</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(TelematicsManagerV5.DeleteConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> DeleteTelematicsConnectionAsync(ConnectionParameters connectionParams)
         {
             return _telematicsManager.DeleteTelematicsConnectionAsync(connectionParams);
@@ -2377,8 +2385,9 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <param name="resultResponse">Error response</param>
-        /// <returns>Updated teleamtics connection</returns>
+        /// <param name="resultResponse">Error response: the method is not available</param>
+        /// <returns>Always null</returns>
+        [Obsolete(TelematicsManagerV5.UpdateConnectionUnavailable)]
         public Connection UpdateTelematicsConnection(ConnectionParameters connectionParams,
             out ResultResponse resultResponse)
         {
@@ -2392,7 +2401,8 @@ namespace Route4MeSDK
         ///     The telematics query paramaters
         ///     as ConnectionPaameters type object
         /// </param>
-        /// <returns>Updated teleamtics connection</returns>
+        /// <returns>Always null and the error response</returns>
+        [Obsolete(TelematicsManagerV5.UpdateConnectionUnavailable)]
         public Task<Tuple<Connection, ResultResponse>> UpdateTelematicsConnectionAsync(ConnectionParameters connectionParams)
         {
             return _telematicsManager.UpdateTelematicsConnectionAsync(connectionParams);
