@@ -2,6 +2,8 @@
 All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
+### Fixed
+- **Route schedules (V5)**: `SchedulesManagerV5.DeleteRouteScheduleItems` / `DeleteRouteScheduleItemsAsync` deleted the route itself. They now send `DELETE /recurring-routes/route-schedules/{route_id}` (was `DELETE /recurring-routes/route-schedules/{route_id}/items`), which removes only the schedules and keeps the route. Both are deprecated: use `DeleteRouteSchedule` / `DeleteRouteScheduleAsync`, which send the same request
 ### Added
 - **Route custom data on optimizations**: `RouteParameters.CustomData` (V4 and V5, `Dictionary<string, string>`), sent as `parameters.custom_data` when an optimization is created or updated. Every route the optimization makes gets the map as its route custom data (`GET /api/v5.0/routes/{route_id}/custom-data`), and reading the optimization returns it. The API stores values as text and skips keys whose value is null. Not sent when left unset, so an update keeps the optimization's map; an empty dictionary removes it. Parameters read from an existing optimization carry its map. Used on optimizations only: it is always null on routes
   - Example: `OptimizationWithCustomData`
